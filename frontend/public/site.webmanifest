@@ -1,0 +1,23 @@
+{
+  "name": "MONSAKUN",
+  "short_name": "MONSAKUN",
+  "description": "Aplikasi belajar matematika interaktif untuk anak SD kelas 1–3.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FBF9FC",
+  "theme_color": "#EF6FB0",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "64x64",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/mascot-musang.png",
+      "sizes": "2048x2048",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
