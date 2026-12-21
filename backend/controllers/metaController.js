@@ -1,6 +1,7 @@
-// Data referensi: kategori & level (dipakai form soal, dan dikelola admin)
+// Data referensi: kategori & level (dipakai form soal dan dikelola admin)
 const db = require('../config/db');
 
+// GET /categories - daftar semua kategori soal beserta jumlah soal yang memakainya
 exports.categories = async (req, res) => {
   const [rows] = await db.query(
     `SELECT c.id, c.name, COUNT(q.id) AS question_count FROM categories c
@@ -8,6 +9,7 @@ exports.categories = async (req, res) => {
   res.json(rows);
 };
 
+// POST /admin/categories - tambah kategori soal baru dengan validasi panjang & duplikasi
 exports.createCategory = async (req, res) => {
   const name = String(req.body.name || '').trim();
   if (!name) return res.status(400).json({ message: 'Nama kategori wajib diisi.' });
@@ -18,6 +20,7 @@ exports.createCategory = async (req, res) => {
   res.status(201).json({ id: r.insertId, message: 'Kategori berhasil ditambahkan.' });
 };
 
+// PUT /admin/categories/:id - ubah nama kategori yang sudah ada
 exports.updateCategory = async (req, res) => {
   const name = String(req.body.name || '').trim();
   if (!name) return res.status(400).json({ message: 'Nama kategori wajib diisi.' });
@@ -29,6 +32,7 @@ exports.updateCategory = async (req, res) => {
   res.json({ message: 'Kategori diperbarui.' });
 };
 
+// DELETE /admin/categories/:id - hapus kategori (ditolak jika masih dipakai oleh soal)
 exports.deleteCategory = async (req, res) => {
   const [[used]] = await db.query('SELECT COUNT(*) AS n FROM questions WHERE category_id = ?', [req.params.id]);
   if (used.n) return res.status(409).json({ message: `Kategori masih dipakai ${used.n} soal.` });
@@ -37,6 +41,7 @@ exports.deleteCategory = async (req, res) => {
   res.json({ message: 'Kategori dihapus.' });
 };
 
+// GET /levels - ambil konfigurasi semua level beserta matriks jumlah soal terbit per kelas & level
 exports.levels = async (req, res) => {
   const [levels] = await db.query('SELECT * FROM levels ORDER BY id');
   const [matrix] = await db.query(
@@ -44,7 +49,7 @@ exports.levels = async (req, res) => {
   res.json({ levels, matrix });
 };
 
-// admin atur nama/tema level & syarat nilai buat buka level berikutnya
+// PUT /admin/levels/:id - ubah nama, tema, dan syarat nilai minimal buka level berikutnya
 exports.updateLevel = async (req, res) => {
   const { name, theme, unlock_min_score } = req.body;
   const min = Number(unlock_min_score);

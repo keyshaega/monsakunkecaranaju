@@ -6,16 +6,20 @@ import { useFetch } from '../../hooks/useFetch.js';
 import { Async, Empty, fmtDateTime, fmtDuration } from '../../components/ui.jsx';
 
 export default function Results({ embedded = false }) {
+  // Muat seluruh daftar hasil pengerjaan dari server
   const state = useFetch(() => api.results());
+  // Kata kunci pencarian lokal untuk nama siswa atau judul soal
   const [filter, setFilter] = useState('');
   const base = useLocation().pathname.split('/').slice(0, 2).join('/'); // /guru atau /admin
 
   return (
     <div className={embedded ? '' : 'page wide'}>
       {embedded ? <h2 className="section-title">Hasil Pengerjaan</h2> : <h1>Hasil Pengerjaan</h1>}
+      {/* Input filter pencarian cepat */}
       <div className="toolbar"><input placeholder="Cari nama siswa atau soal…" value={filter} onChange={(e) => setFilter(e.target.value)} /></div>
       <Async state={state}>
         {(rows) => {
+          // Saring baris berdasarkan nama siswa atau judul soal lalu hitung tingkat keberhasilan
           const list = rows.filter((r) => (r.student + r.title).toLowerCase().includes(filter.toLowerCase()));
           if (!list.length) return <Empty>Belum ada hasil pengerjaan.</Empty>;
           const ok = list.filter((r) => r.is_correct).length;
@@ -24,6 +28,7 @@ export default function Results({ embedded = false }) {
               <div className="table-meta">
                 <span>{list.length} pengerjaan • {Math.round((ok / list.length) * 100)}% berhasil</span>
               </div>
+              {/* Tabel ringkasan hasil pengerjaan siswa */}
               <div className={'table-container ' + (embedded ? 'table-h-compact' : 'table-h-toolbar-meta')}>
                 <table className="table">
                   <thead><tr><th>Waktu</th><th>Siswa</th><th>Kelas</th><th>Soal</th><th>Percobaan</th><th>Hasil</th><th>Nilai</th><th>Waktu kerja</th><th>Aksi</th></tr></thead>

@@ -7,13 +7,17 @@ import { Async, Stat, fmtDateTime } from '../../components/ui.jsx';
 import BarChart from '../../components/BarChart.jsx';
 import Mascot from '../../assets/Mascot.jsx';
 
+// Komponen utama halaman dashboard admin
 export default function AdminDashboard() {
+  // Ambil data admin yang sedang login dan muat ringkasan dashboard
   const { user } = useAuth();
   const state = useFetch(api.adminDashboard);
+  // Ambil kata pertama nama untuk sapaan di banner
   const firstName = user.full_name.split(' ')[0];
 
   return (
     <div className="page">
+      {/* Banner sambutan dan aksi cepat */}
       <section className="hero-card staff-hero">
         <div className="hero-copy">
           <span className="pill">PANEL ADMINISTRATOR • MONSAKUN</span>
@@ -27,9 +31,11 @@ export default function AdminDashboard() {
         <Mascot size={126} className="hero-mascot" />
       </section>
 
+      {/* Konten utama setelah data dashboard selesai dimuat */}
       <Async state={state}>
         {(d) => (
           <>
+            {/* Peringatan jika masih ada guru yang menunggu verifikasi */}
             {d.pending_teachers > 0 && (
               <div className="alert warn alert-row">
                 <span>⏳ Ada <b>{d.pending_teachers} guru</b> menunggu persetujuan verifikasi.</span>
@@ -37,6 +43,7 @@ export default function AdminDashboard() {
               </div>
             )}
 
+            {/* Kartu ringkasan statistik utama */}
             <div className="stats five">
               <Stat tone="pink" value={d.students} label="Siswa terdaftar" />
               <Stat tone="mint" value={d.teachers} label="Guru terdaftar" />
@@ -45,6 +52,7 @@ export default function AdminDashboard() {
               <Stat tone="pink" value={d.attempts} label={`Pengerjaan • rata² ${d.avg_score}`} />
             </div>
 
+            {/* Pintasan cepat ke halaman manajemen */}
             <div className="shortcut-grid">
               <Link to="/admin/pengguna" className="shortcut-card tone-pink">
                 <span className="shortcut-ic">👥</span>
@@ -64,6 +72,7 @@ export default function AdminDashboard() {
               </Link>
             </div>
 
+            {/* Grafik aktivitas 7 hari dan log aktivitas sistem terbaru */}
             <div className="bento-two">
               <section className="panel">
                 <header>
@@ -79,6 +88,7 @@ export default function AdminDashboard() {
                   <Link to="/admin/log" className="rp-more">Lihat semua</Link>
                 </header>
                 <div className="scroll-list">
+                  {/* Daftar log aktivitas terbaru */}
                   {d.recent.map((r) => (
                     <div key={r.id} className="row-between prog-row">
                       <span><b>{r.full_name || 'Sistem'}</b> • {r.action}</span>

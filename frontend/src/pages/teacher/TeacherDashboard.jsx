@@ -8,11 +8,14 @@ import Mascot from '../../assets/Mascot.jsx';
 
 export default function TeacherDashboard() {
   const { user } = useAuth();
+  // Ambil data ringkasan dashboard guru (statistik, sebaran level, aktivitas terbaru)
   const state = useFetch(api.teacherDashboard);
+  // Ambil kata pertama dari nama lengkap untuk sapaan di banner
   const firstName = user.full_name.split(' ')[0];
 
   return (
     <div className="page">
+      {/* Banner sambutan guru dengan aksi cepat tambah/buka soal */}
       <section className="hero-card staff-hero">
         <div className="hero-copy">
           <span className="pill">PANEL GURU • MONSAKUN</span>
@@ -28,9 +31,11 @@ export default function TeacherDashboard() {
 
       <Async state={state}>
         {(d) => {
+          // Penyebut minimal 1 agar perhitungan persentase distribusi level tidak dibagi nol
           const totalQ = Math.max(1, d.total_questions || 0);
           return (
             <>
+              {/* Kartu ringkasan statistik mengajar */}
               <div className="stats">
                 <Stat tone="pink" value={d.total_questions} label="Soal dibuat" />
                 <Stat tone="mint" value={d.students} label="Siswa mengerjakan" />
@@ -38,6 +43,7 @@ export default function TeacherDashboard() {
                 <Stat tone="purple" value={d.avg_score} label="Rata-rata nilai" />
               </div>
 
+              {/* Grid pintasan cepat ke menu utama guru */}
               <div className="shortcut-grid">
                 <Link to="/guru/soal" className="shortcut-card tone-pink">
                   <span className="shortcut-ic">📘</span>
@@ -58,6 +64,7 @@ export default function TeacherDashboard() {
               </div>
 
               <div className="bento-two">
+                {/* Panel kiri: progres bar distribusi jumlah soal tiap level */}
                 <section className="panel">
                   <header>
                     <h3>Distribusi Soal per Level</h3>
@@ -78,6 +85,7 @@ export default function TeacherDashboard() {
                   })}
                 </section>
 
+                {/* Panel kanan: daftar aktivitas pengerjaan soal terbaru oleh siswa */}
                 <section className="panel">
                   <header>
                     <h3>Aktivitas Pengerjaan Terbaru</h3>

@@ -8,18 +8,22 @@ import { Async, FieldError, Stat, fmtDate } from '../../components/ui.jsx';
 import UserAvatar from '../../assets/UserAvatar.jsx';
 import { validateUserEdit } from '../../utils/validate.js';
 
+// Komponen form untuk mengedit profil dan status aktif pengguna
 function Form({ u, onSaved }) {
   const toast = useToast();
+  // State nilai form, pesan error validasi per field, dan status simpan
   const [f, setF] = useState({ full_name: u.full_name, email: u.email || '', grade: u.grade || 1, is_active: !!u.is_active });
   const [err, setErr] = useState({});
   const [busy, setBusy] = useState(false);
 
+  // Perbarui field sesuai tipe input (checkbox, angka kelas, atau teks)
   const setField = (k) => (e) => {
     const val = k === 'is_active' ? e.target.checked : k === 'grade' ? Number(e.target.value) : e.target.value;
     setF((prev) => ({ ...prev, [k]: val }));
     if (err[k]) setErr((prev) => ({ ...prev, [k]: '' }));
   };
 
+  // Validasi form lalu kirim pembaruan data pengguna ke server
   const save = async (e) => {
     e.preventDefault();
     if (busy) return;
@@ -73,8 +77,10 @@ function Form({ u, onSaved }) {
   );
 }
 
+// Komponen halaman detail satu pengguna berdasarkan ID di URL
 export default function UserDetail() {
   const { id } = useParams();
+  // Ambil detail dan statistik pengguna dari API
   const state = useFetch(() => api.user(id), [id]);
   return (
     <div className="page">
@@ -82,6 +88,7 @@ export default function UserDetail() {
       <Async state={state}>
         {(u) => (
           <>
+            {/* Header profil pengguna (avatar, nama, peran, tanggal daftar) */}
             <div className="user-detail-head">
               <UserAvatar size={60} src={u.avatar_url} name={u.full_name} />
               <div>
@@ -91,6 +98,7 @@ export default function UserDetail() {
                 </p>
               </div>
             </div>
+            {/* Statistik sesuai peran: performa belajar untuk siswa, jumlah soal untuk guru */}
             {u.role === 'student' ? (
               <div className="stats">
                 <Stat tone="pink" value={u.total_points} label="Poin" />
@@ -101,6 +109,7 @@ export default function UserDetail() {
             ) : (
               <div className="stats auto"><Stat tone="pink" value={u.stats.questions} label="Soal dibuat" /></div>
             )}
+            {/* Reset form otomatis saat data pengguna selesai diperbarui */}
             <Form key={u.id + u.full_name} u={u} onSaved={state.reload} />
           </>
         )}

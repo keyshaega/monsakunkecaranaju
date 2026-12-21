@@ -6,9 +6,11 @@ import { api } from '../../services/api.js';
 import UserAvatar from '../../assets/UserAvatar.jsx';
 import { LEVEL_NAMES, fmtDateTime } from '../ui.jsx';
 
+// Peta rute halaman profil dan label badge untuk masing-masing role
 const PROFILE_PATH = { student: '/siswa/profil', teacher: '/guru/profil', admin: '/admin/profil' };
 const ROLE_BADGE = { student: 'Siswa', teacher: 'Guru', admin: 'Admin' };
 
+// Hook mengambil data ringkasan panel kanan sesuai role (otomatis segar saat pindah halaman/poin berubah)
 function usePanelData(user, pathname) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -24,6 +26,7 @@ function usePanelData(user, pathname) {
           const d = await api.teacherDashboard();
           if (active) setData(d);
         } else if (user.role === 'student') {
+          // Ambil dashboard, daftar badge, dan riwayat siswa secara paralel
           const [dash, rw, hist] = await Promise.all([
             api.dashboard(),
             api.rewards().catch(() => null),
@@ -44,9 +47,11 @@ function usePanelData(user, pathname) {
   return { data, loading };
 }
 
+// Kumpulan widget panel kanan khusus Admin: ringkasan sistem, antrean verifikasi guru, dan log terbaru
 function AdminRightWidgets({ d }) {
   return (
     <>
+      {/* Statistik ringkas jumlah siswa, guru, soal, dan pengerjaan */}
       <div className="rp-section">
         <div className="rp-section-head">
           <h4>Ringkasan Sistem</h4>
@@ -72,6 +77,7 @@ function AdminRightWidgets({ d }) {
         </div>
       </div>
 
+      {/* Status antrean verifikasi pendaftaran guru */}
       <div className="rp-section">
         <div className="rp-section-head">
           <h4>Verifikasi Guru</h4>
@@ -97,6 +103,7 @@ function AdminRightWidgets({ d }) {
         </Link>
       </div>
 
+      {/* Feed 4 aktivitas administrasi terbaru */}
       <div className="rp-section">
         <div className="rp-section-head">
           <h4>Aktivitas Terbaru</h4>
@@ -122,10 +129,13 @@ function AdminRightWidgets({ d }) {
   );
 }
 
+// Kumpulan widget panel kanan khusus Guru: ringkasan mengajar, distribusi soal per level, dan aktivitas siswa
 function TeacherRightWidgets({ d }) {
+  // Hindari pembagian nol saat menghitung persentase bar soal per level
   const totalQ = Math.max(1, d.total_questions || 0);
   return (
     <>
+      {/* Statistik ringkas siswa aktif, soal milik guru, tingkat berhasil, dan nilai rata-rata */}
       <div className="rp-section">
         <div className="rp-section-head">
           <h4>Ringkasan Mengajar</h4>
@@ -151,6 +161,7 @@ function TeacherRightWidgets({ d }) {
         </div>
       </div>
 
+      {/* Progress bar proporsi jumlah soal guru pada Level 1, 2, dan 3 */}
       <div className="rp-section">
         <div className="rp-section-head">
           <h4>Soal per Level</h4>
@@ -173,6 +184,7 @@ function TeacherRightWidgets({ d }) {
         </div>
       </div>
 
+      {/* Feed 4 pengerjaan siswa terbaru pada soal buatan guru */}
       <div className="rp-section">
         <div className="rp-section-head">
           <h4>Aktivitas Siswa</h4>
@@ -203,11 +215,14 @@ function TeacherRightWidgets({ d }) {
   );
 }
 
+// Kumpulan widget panel kanan khusus Siswa: bintang/poin/streak, progres level, badge, dan riwayat singkat
 function StudentRightWidgets({ d, user }) {
   const { dash, rewards, history } = d;
+  // Filter hanya badge yang sudah berhasil diraih siswa
   const earned = rewards.filter((r) => r.earned_at);
   return (
     <>
+      {/* Ringkasan koleksi bintang, poin, dan streak harian */}
       <div className="rp-section">
         <div className="rp-section-head">
           <h4>Koleksi Bintang</h4>
@@ -229,6 +244,7 @@ function StudentRightWidgets({ d, user }) {
         </div>
       </div>
 
+      {/* Progres penyelesaian soal untuk setiap level */}
       <div className="rp-section">
         <div className="rp-section-head">
           <h4>Progres Belajar</h4>
@@ -250,6 +266,7 @@ function StudentRightWidgets({ d, user }) {
         </div>
       </div>
 
+      {/* Daftar maksimal 4 badge terbaru atau ajakan mulai latihan */}
       <div className="rp-section">
         <div className="rp-section-head">
           <h4>Pencapaian</h4>
@@ -272,6 +289,7 @@ function StudentRightWidgets({ d, user }) {
         )}
       </div>
 
+      {/* Feed 3 riwayat pengerjaan soal terakhir */}
       <div className="rp-section">
         <div className="rp-section-head">
           <h4>Aktivitas Terakhir</h4>
@@ -301,10 +319,12 @@ function StudentRightWidgets({ d, user }) {
   );
 }
 
+// Komponen utama panel kanan: kartu profil singkat + widget dinamis sesuai role
 export default function RightPanel({ user, open, onClose }) {
   const location = useLocation();
   const { data, loading } = usePanelData(user, location.pathname);
 
+  // Keterangan identitas tambahan di bawah nama (kelas untuk siswa, NIP untuk guru, @username untuk admin)
   const subInfo = user.role === 'student'
     ? `Kelas ${user.grade} SD`
     : user.role === 'teacher'
@@ -313,11 +333,13 @@ export default function RightPanel({ user, open, onClose }) {
 
   return (
     <aside className={'right-panel' + (open ? ' open' : '')} aria-label="Panel informasi pengguna">
+      {/* Header drawer panel kanan (tampil pada layar kecil) */}
       <div className="rp-drawer-bar">
         <span className="eyebrow">INFORMASI AKUN</span>
         <button type="button" className="drawer-close" onClick={onClose} aria-label="Tutup panel">✕</button>
       </div>
 
+      {/* Kartu profil pengguna yang mengarah ke halaman edit profil */}
       <Link to={PROFILE_PATH[user.role]} className="rp-profile-card">
         <UserAvatar size={52} src={user.avatar_url} name={user.full_name} />
         <div className="rp-profile-meta">
@@ -328,6 +350,7 @@ export default function RightPanel({ user, open, onClose }) {
         <span className="rp-chevron" aria-hidden="true">›</span>
       </Link>
 
+      {/* Tampilkan skeleton saat muat awal, atau widget sesuai role jika data siap */}
       {loading && !data ? (
         <div className="rp-skeleton-wrap" aria-hidden="true">
           <div className="rp-skeleton" />

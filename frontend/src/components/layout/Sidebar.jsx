@@ -2,6 +2,7 @@
 import { NavLink } from 'react-router-dom';
 import Mascot from '../../assets/Mascot.jsx';
 
+// Daftar menu per role: [path tujuan, ikon, label, exact/end flag]
 const MENU = {
   student: [
     ['/siswa', '🏠', 'Beranda', true],
@@ -33,8 +34,10 @@ const MENU = {
   ],
 };
 
+// Komponen sidebar kiri beserta logo, label role, daftar link, kartu tips siswa, dan tombol keluar
 export default function Sidebar({ user, open, onClose, onRequestLogout }) {
   const items = MENU[user.role] || [];
+  // Label penanda identitas role di bawah logo
   const roleTag = user.role === 'admin'
     ? 'Panel Admin'
     : user.role === 'teacher'
@@ -43,6 +46,7 @@ export default function Sidebar({ user, open, onClose, onRequestLogout }) {
 
   return (
     <aside className={'left-sidebar' + (open ? ' open' : '')} aria-label="Navigasi utama">
+      {/* Baris logo Monsakun & tombol tutup drawer (tampil di mobile) */}
       <div className="sidebar-brand-row">
         <div className="logo">
           <Mascot size={32} alt="" className="brand-icon" />
@@ -53,6 +57,7 @@ export default function Sidebar({ user, open, onClose, onRequestLogout }) {
 
       <span className="role-tag">{roleTag}</span>
 
+      {/* Daftar tautan navigasi sesuai role pengguna */}
       <nav className="sidebar-nav">
         {items.map(([to, icon, label, end]) => (
           <NavLink
@@ -67,6 +72,7 @@ export default function Sidebar({ user, open, onClose, onRequestLogout }) {
         ))}
       </nav>
 
+      {/* Kartu motivasi singkat yang hanya ditampilkan untuk siswa */}
       {user.role === 'student' && (
         <div className="tip-card">
           <strong>Semangat belajar! ✨</strong>
@@ -74,6 +80,7 @@ export default function Sidebar({ user, open, onClose, onRequestLogout }) {
         </div>
       )}
 
+      {/* Bagian bawah sidebar: tombol keluar akun */}
       <div className="sidebar-footer">
         <button type="button" className="nav-item logout" onClick={onRequestLogout}>
           <span className="nav-ic" aria-hidden="true">↩</span>

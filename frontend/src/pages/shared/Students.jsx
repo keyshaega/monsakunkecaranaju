@@ -4,11 +4,13 @@ import { useFetch } from '../../hooks/useFetch.js';
 import { Async, Empty, fmtDateTime } from '../../components/ui.jsx';
 
 export default function Students() {
+  // Ambil daftar performa siswa yang sudah mengerjakan soal guru
   const state = useFetch(api.students);
   return (
     <div className="page wide">
       <h1>Daftar Siswa</h1>
       <p className="muted">Siswa yang sudah mengerjakan soal buatanmu.</p>
+      {/* Tampilkan empty state bila belum ada siswa, atau tabel ringkasan performa */}
       <Async state={state}>
         {(rows) => rows.length === 0 ? <Empty>Belum ada siswa yang mengerjakan soalmu.</Empty> : (
           <div className="table-container table-h-tall">

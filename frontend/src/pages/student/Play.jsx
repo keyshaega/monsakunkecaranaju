@@ -12,11 +12,14 @@ import StoryBuilder from './StoryBuilder.jsx';
 import MathDetective from './MathDetective.jsx';
 import MathMaster from './MathMaster.jsx';
 
+// Pemetaan ID level ke komponen game yang sesuai
 const GAMES = { 1: StoryBuilder, 2: MathDetective, 3: MathMaster };
 
+// Komponen pengelola satu ronde pengerjaan soal (sesi server, submit, dan ulang)
 function Round({ q }) {
   const { refresh } = useAuth();
   const toast = useToast();
+  // State sesi aktif, hasil penilaian, umpan balik ramah, error, nomor ronde, dan soal berikutnya
   const [session, setSession] = useState(null); // { session_id, startedAt }
   const [result, setResult] = useState(null);   // hasil layar penuh
   const [soft, setSoft] = useState('');         // pesan ramah Level 1 saat salah (papan dipertahankan)
@@ -24,13 +27,16 @@ function Round({ q }) {
   const [round, setRound] = useState(0);        // naik => game dimulai dari awal
   const [nextId, setNextId] = useState(null);
 
+  // Buka sesi pengerjaan baru di server dan catat waktu mulainya
   const begin = useCallback(async () => {
     const s = await api.start(q.id);
     setSession({ ...s, startedAt: Date.now() });
   }, [q.id]);
 
+  // Otomatis mulai sesi saat soal dimuat
   useEffect(() => { begin().catch((e) => setError(e.message)); }, [begin]);
 
+  // Kirim jawaban ke server, tampilkan toast, lalu tampilkan hasil atau siapkan perbaikan
   const submit = async (answers, timedOut = false) => {
     setError('');
     try {
@@ -45,6 +51,7 @@ function Round({ q }) {
       }
       if (r.is_correct || r.timed_out || q.level_id !== 1) {
         setResult(r);
+        // Cari rekomendasi soal berikutnya yang belum pernah dikerjakan
         api.questions().then((l) => setNextId(l.find((x) => x.id !== q.id && x.best_score == null)?.id ?? null)).catch(() => {});
       } else {
         // Level 1 salah: pertahankan susunan kartu supaya anak bisa memperbaiki, jangan bocorkan jawaban
@@ -58,15 +65,18 @@ function Round({ q }) {
     }
   };
 
+  // Reset seluruh tampilan ronde untuk mengerjakan soal dari awal lagi
   const retry = () => {
     setResult(null); setSoft(''); setSession(null);
     setRound((n) => n + 1); // game di-reset
     begin().catch((e) => setError(e.message));
   };
 
+  // Tampilkan layar hasil jika sudah dinilai, atau loading/error jika sesi belum siap
   if (result) return <ResultPanel result={result} nextId={nextId} onRetry={retry} />;
   if (!session) return error ? <ErrorBox error={error} onRetry={retry} /> : <Loading />;
 
+  // Pilih komponen permainan berdasarkan level soal
   const Game = GAMES[q.level_id];
   return (
     <>
@@ -77,8 +87,10 @@ function Round({ q }) {
   );
 }
 
+// Komponen halaman latihan berdasarkan ID soal di URL
 export default function Play() {
   const { id } = useParams();
+  // Ambil detail soal dari server berdasarkan parameter ID
   const state = useFetch(() => api.question(id), [id]);
   return (
     <div className="page">

@@ -1,4 +1,4 @@
-// Peta semua halaman + penjaga akses per role
+// Peta seluruh halaman aplikasi dan penjaga akses (route guard) berdasarkan role
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './contexts/AuthContext.jsx';
 
@@ -33,9 +33,10 @@ import Reports from './pages/admin/Reports.jsx';
 import Logs from './pages/admin/Logs.jsx';
 import Classes from './pages/admin/Classes.jsx';
 
+// Alamat beranda default untuk masing-masing role
 const HOME = { student: '/siswa', teacher: '/guru', admin: '/admin' };
 
-// belum login -> /login, salah role -> /akses-ditolak
+// Pelindung rute: belum login diarahkan ke /login, salah role diarahkan ke /akses-ditolak
 function Protected({ role, children }) {
   const { user, loading } = useAuth();
   if (loading) return <div className="center-screen"><Loading text="Menyiapkan Monsakun…" /></div>;
@@ -44,7 +45,7 @@ function Protected({ role, children }) {
   return children;
 }
 
-// halaman soal & laporan dipakai guru dan admin, jadi didaftarkan sekali
+// Kumpulan rute bersama untuk guru dan admin (bank soal, hasil pengerjaan, dan profil)
 const staffRoutes = (
   <>
     <Route path="soal" element={<QuestionList />} />
@@ -57,16 +58,19 @@ const staffRoutes = (
   </>
 );
 
+// Komponen root router aplikasi
 export default function App() {
   const { user } = useAuth();
   return (
     <Routes>
+      {/* Rute publik: autentikasi & halaman status */}
       <Route path="/login" element={<AuthPage />} />
       <Route path="/daftar" element={<AuthPage />} />
       <Route path="/menunggu-verifikasi" element={<PendingTeacher />} />
       <Route path="/ditolak" element={<RejectedTeacher />} />
       <Route path="/akses-ditolak" element={<Forbidden />} />
 
+      {/* Rute khusus siswa */}
       <Route path="/siswa" element={<Protected role="student"><AppLayout /></Protected>}>
         <Route index element={<Dashboard />} />
         <Route path="bank-soal" element={<LevelSelect />} />
@@ -78,6 +82,7 @@ export default function App() {
         <Route path="profil" element={<Profile />} />
       </Route>
 
+      {/* Rute khusus guru */}
       <Route path="/guru" element={<Protected role="teacher"><AppLayout /></Protected>}>
         <Route index element={<TeacherDashboard />} />
         <Route path="kategori" element={<Categories />} />
@@ -85,6 +90,7 @@ export default function App() {
         {staffRoutes}
       </Route>
 
+      {/* Rute khusus admin */}
       <Route path="/admin" element={<Protected role="admin"><AppLayout /></Protected>}>
         <Route index element={<AdminDashboard />} />
         <Route path="pengguna" element={<Users />} />
@@ -98,6 +104,7 @@ export default function App() {
         {staffRoutes}
       </Route>
 
+      {/* Redirect halaman root sesuai status login & fallback 404 */}
       <Route path="/" element={<Navigate to={user ? HOME[user.role] : '/login'} replace />} />
       <Route path="*" element={<NotFound />} />
     </Routes>

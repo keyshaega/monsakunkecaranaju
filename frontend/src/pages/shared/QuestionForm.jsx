@@ -9,7 +9,9 @@ import { Async, FieldError, LEVEL_NAMES } from '../../components/ui.jsx';
 import QuestionPreview from '../../components/QuestionPreview.jsx';
 import { validateQuestionForm } from '../../utils/validate.js';
 
+// Pilihan operator matematika untuk soal Level 2 dan Level 3
 const OPS = ['+', '-', '×', '÷'];
+// Nilai awal form kosong untuk membuat soal baru
 const blank = () => ({
   title: '', story: '', equation: '', grade: 1, level_id: 1, category_id: '', difficulty: 'easy', explanation: '', status: 'published',
   cards: [{ content: '', pos: '' }, { content: '', pos: '' }, { content: '', pos: '' }],
@@ -20,6 +22,7 @@ const blank = () => ({
   hints: { 1: '', 2: '', 3: '', 4: '' }, time_limit_sec: '',
 });
 
+// Ubah data soal dari response API menjadi struktur state form editor
 function fromApi(q) {
   const b = blank();
   const opts = (s) => q.options.filter((o) => o.stage === s);
@@ -37,8 +40,10 @@ function fromApi(q) {
   };
 }
 
+// Konversi nilai input angka ke Number (atau null bila kosong)
 const num = (v) => (v === '' || v == null ? null : Number(v));
 
+// Susun payload API dari state form sesuai level soal yang dipilih
 function toPayload(f) {
   const level = Number(f.level_id);
   const hints = Object.fromEntries(Object.entries(f.hints).filter(([, v]) => String(v).trim()));
@@ -64,6 +69,7 @@ function toPayload(f) {
   return base;
 }
 
+// Editor daftar item dinamis (tambah/ubah/hapus baris dengan batas min & max)
 function ListEditor({ items, setItems, make, min = 2, max = 8, children }) {
   return (
     <>
@@ -78,6 +84,7 @@ function ListEditor({ items, setItems, make, min = 2, max = 8, children }) {
   );
 }
 
+// Panel input kartu kalimat (Level 1) atau kartu langkah (Level 3) beserta urutan jawaban
 function CardsEditor({ f, set, noun, error }) {
   return (
     <section className="panel">
@@ -97,17 +104,21 @@ function CardsEditor({ f, set, noun, error }) {
   );
 }
 
+// Komponen inti form editor soal (mode tambah jika id kosong, mode edit jika id ada)
 function Editor({ initial, id }) {
   const base = useBase();
   const nav = useNavigate();
   const toast = useToast();
+  // Muat daftar kategori untuk dropdown
   const cats = useFetch(api.categories);
+  // State isi form, error validasi per field, toggle preview, error API, dan status simpan
   const [f, setF] = useState(initial);
   const [fieldErr, setFieldErr] = useState({});
   const [preview, setPreview] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Perbarui sebagian field form sekaligus bersihkan pesan error yang terkait
   const set = (patch, clearKey) => {
     setF((x) => ({ ...x, ...patch }));
     if (error) setError('');
@@ -125,8 +136,10 @@ function Editor({ initial, id }) {
   };
   const level = Number(f.level_id);
 
+  // Pilih kategori pertama secara otomatis saat daftar kategori selesai dimuat dan belum ada pilihan
   useEffect(() => { if (!f.category_id && cats.data?.length) set({ category_id: cats.data[0].id }); }, [cats.data]); // eslint-disable-line
 
+  // Validasi dan simpan soal baru atau perubahan soal ke API
   const save = async (e) => {
     e.preventDefault();
     if (busy) return;
@@ -163,6 +176,7 @@ function Editor({ initial, id }) {
       <h1>{id ? 'Edit Soal' : 'Tambah Soal Baru'}</h1>
       <p className="muted">Lengkapi detail soal sesuai level permainan yang dipilih.</p>
 
+      {/* Bagian informasi umum soal: judul, cerita, level, kelas, kategori, kesulitan, status */}
       <section className="panel form-grid">
         <label className="span2">
           Judul soal
@@ -231,8 +245,10 @@ function Editor({ initial, id }) {
         </label>
       </section>
 
+      {/* Bagian khusus Level 1: kartu kalimat */}
       {level === 1 && <CardsEditor f={f} set={set} noun="kalimat" error={fieldErr.cards} />}
 
+      {/* Bagian khusus Level 2: angka penting, operasi benar, dan hasil akhir */}
       {level === 2 && (
         <>
           <section className="panel">
@@ -266,6 +282,7 @@ function Editor({ initial, id }) {
         </>
       )}
 
+      {/* Bagian khusus Level 3: kartu langkah, tahapan hitung, kesimpulan, dan batas waktu */}
       {level === 3 && (
         <>
           <CardsEditor f={f} set={set} noun="langkah" error={fieldErr.cards} />
@@ -313,6 +330,7 @@ function Editor({ initial, id }) {
         </>
       )}
 
+      {/* Kolom petunjuk opsional per tahap untuk Level 2 dan Level 3 */}
       {level > 1 && (
         <section className="panel form-grid">
           <h3 className="span2">Petunjuk per tahap (opsional)</h3>
@@ -322,10 +340,12 @@ function Editor({ initial, id }) {
         </section>
       )}
 
+      {/* Penjelasan akhir yang muncul setelah siswa menjawab benar */}
       <section className="panel">
         <label>Penjelasan jawaban (ditampilkan setelah siswa benar)<textarea rows="2" value={f.explanation} onChange={(e) => set({ explanation: e.target.value })} /></label>
       </section>
 
+      {/* Error server, tombol preview & simpan, serta panel pratinjau soal */}
       {error && <div className="alert error" role="alert">{error}</div>}
       <div className="actions">
         <button type="button" className="btn ghost" onClick={() => setPreview(!preview)}>{preview ? 'Tutup preview' : '👀 Preview soal'}</button>
@@ -336,6 +356,7 @@ function Editor({ initial, id }) {
   );
 }
 
+// Halaman pembungkus form soal: muat data soal jika mode edit dan cek izin ubah
 export default function QuestionForm() {
   const { id } = useParams();
   const state = useFetch(() => (id ? api.getQuestion(id) : Promise.resolve(null)), [id]);

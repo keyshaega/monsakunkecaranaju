@@ -1,15 +1,19 @@
 // Preview soal sebelum disimpan: gambaran kasar tampilan yang dilihat siswa (tidak interaktif)
+// Nama operasi matematika yang ditampilkan di pilihan Tahap 2 Level 2
 const OP_NAMES = { '+': 'Penjumlahan', '-': 'Pengurangan', '×': 'Perkalian', '÷': 'Pembagian' };
 
 export default function QuestionPreview({ f }) {
+  // Normalisasi level ke angka dan saring hanya kartu yang memiliki teks
   const level = Number(f.level_id);
   const cards = f.cards.filter((c) => c.content.trim());
   return (
     <div className="preview">
+      {/* Header preview: kelas, judul, dan cerita soal */}
       <small className="eyebrow">PREVIEW • TAMPILAN SISWA KELAS {f.grade}</small>
       <h2>{f.title || '(judul soal)'}</h2>
       <p>{f.story || '(cerita soal)'}</p>
 
+      {/* Preview Level 1: operasi matematika dan kumpulan kartu kalimat */}
       {level === 1 && (
         <>
           <div className="eq">{f.equation || '… + … = ....'}</div>
@@ -19,6 +23,7 @@ export default function QuestionPreview({ f }) {
         </>
       )}
 
+      {/* Preview Level 2: 3 tahap (angka penting, operasi, dan input hasil) */}
       {level === 2 && (
         <>
           <h3>🔍 Tahap 1 — Pilih angka penting</h3>
@@ -29,6 +34,7 @@ export default function QuestionPreview({ f }) {
         </>
       )}
 
+      {/* Preview Level 3: 4 tahap (susun langkah, operasi & hitung, kesimpulan, serta batas waktu) */}
       {level === 3 && (
         <>
           <h3>🧩 Tahap 1 — Susun langkah</h3>

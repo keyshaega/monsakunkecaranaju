@@ -2,7 +2,9 @@
 // Mendukung src foto profil kustom bila tersedia; jika belum ada, otomatis memakai avatar default musang.
 import avatarMusangPng from './avatar-musang.png';
 
+// Komponen avatar bundar pengguna; otomatis fallback ke gambar musang jika src kosong
 export default function UserAvatar({ size = 40, src = null, name = 'Pengguna', className = '' }) {
+  // Tandai apakah memakai foto kustom agar styling penyesuaian gambar bisa dibedakan
   const isCustom = Boolean(src);
   return (
     <span

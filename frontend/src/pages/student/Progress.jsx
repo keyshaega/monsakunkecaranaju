@@ -4,7 +4,9 @@ import { api } from '../../services/api.js';
 import { useFetch } from '../../hooks/useFetch.js';
 import { Async, Empty } from '../../components/ui.jsx';
 
+// Komponen halaman progres belajar siswa per level dan per soal
 export default function Progress() {
+  // Ambil data progres level dan nilai terbaik tiap soal dari API
   const state = useFetch(api.progress);
   return (
     <div className="page">
@@ -12,6 +14,7 @@ export default function Progress() {
       <Async state={state}>
         {(p) => (
           <>
+            {/* Kartu ringkasan progres dan status kelulusan tiap level */}
             <div className="three-col">
               {p.levels.map((l) => (
                 <section key={l.level_id} className="panel">
@@ -22,6 +25,7 @@ export default function Progress() {
               ))}
             </div>
 
+            {/* Tabel daftar jumlah percobaan dan nilai terbaik setiap soal */}
             <h3 className="section-title">Nilai per soal</h3>
             {p.questions.length === 0 ? <Empty>Belum ada soal untuk kelasmu.</Empty> : (
               <div className="table-container table-h-sub">

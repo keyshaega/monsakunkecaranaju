@@ -12,10 +12,13 @@ export default function QuestionDetail() {
   const base = useBase();
   const nav = useNavigate();
   const toast = useToast();
+  // Ambil detail soal beserta kunci jawaban berdasarkan id di URL
   const state = useFetch(() => api.getQuestion(id), [id]);
+  // State modal konfirmasi hapus & indikator proses penghapusan
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  // Hapus soal lewat API lalu kembali ke daftar bank soal
   const remove = async () => {
     if (busy) return;
     setBusy(true);
@@ -36,10 +39,13 @@ export default function QuestionDetail() {
       <Link to={`${base}/soal`} className="back">← Kembali ke Bank Soal</Link>
       <Async state={state}>
         {(q) => {
+          // Urutkan kartu berdasarkan posisi benar (kartu pengecoh di akhir)
           const cards = [...q.cards].sort((a, b) => (a.correct_position ?? 99) - (b.correct_position ?? 99));
+          // Helper untuk menyaring opsi jawaban sesuai nomor tahap
           const opts = (s) => q.options.filter((o) => o.stage === s);
           return (
             <>
+              {/* Judul soal dan tombol Edit/Hapus jika pengguna punya hak ubah */}
               <div className="row-between">
                 <h1>{q.title}</h1>
                 {q.can_edit && (
@@ -54,8 +60,10 @@ export default function QuestionDetail() {
                 {q.status === 'published' ? 'Terbit' : 'Draft'} • oleh {q.creator} • dibuat {fmtDate(q.created_at)} • diperbarui {fmtDate(q.updated_at)}
               </p>
 
+              {/* Cerita soal dan persamaan matematika (jika ada) */}
               <section className="panel"><h3>Cerita</h3><p>{q.story}</p>{q.equation && <div className="eq">{q.equation}</div>}</section>
 
+              {/* Daftar kartu kalimat (Level 1) atau kartu langkah (Level 3) */}
               {q.cards.length > 0 && (
                 <section className="panel"><h3>Kartu ({q.level_id === 3 ? 'langkah' : 'kalimat'})</h3>
                   <ul className="key-list">{cards.map((c) => (
@@ -65,6 +73,7 @@ export default function QuestionDetail() {
                 </section>
               )}
 
+              {/* Kunci jawaban khusus Level 2 (petunjuk, operasi, dan hasil akhir) */}
               {q.level_id === 2 && (
                 <section className="panel">
                   <h3>Tahap 1 — Petunjuk</h3>
@@ -74,6 +83,7 @@ export default function QuestionDetail() {
                 </section>
               )}
 
+              {/* Kunci jawaban khusus Level 3 (tahapan hitung, kesimpulan, dan batas waktu) */}
               {q.level_id === 3 && (
                 <section className="panel">
                   <h3>Tahapan hitung</h3>
@@ -85,12 +95,14 @@ export default function QuestionDetail() {
                 </section>
               )}
 
+              {/* Penjelasan jawaban dan daftar petunjuk per tahap (opsional) */}
               {q.explanation && <section className="panel"><h3>Penjelasan jawaban</h3><p>{q.explanation}</p></section>}
               {q.config.hints && Object.values(q.config.hints).some(Boolean) && (
                 <section className="panel"><h3>Petunjuk</h3>
                   <ul>{Object.entries(q.config.hints).filter(([, v]) => v).map(([k, v]) => <li key={k}>Tahap {k}: {v}</li>)}</ul></section>
               )}
 
+              {/* Modal konfirmasi sebelum menghapus soal */}
               {confirm && (
                 <ConfirmModal
                   title="Yakin ingin menghapus data ini?"

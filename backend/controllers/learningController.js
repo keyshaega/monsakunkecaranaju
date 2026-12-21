@@ -12,10 +12,11 @@ const { awardBadges, awardDaily, DAILY } = require('../services/rewardService');
 const { SESSION_MAX_SEC, isOvertime, computeScore, computeRewards } = require('../services/scoring');
 const { describeAnswer } = require('../services/answerReader');
 
+// Ambil kelas (1/2/3) milik siswa dari tabel student_profiles
 const gradeOf = async (userId) =>
   (await db.query('SELECT grade FROM student_profiles WHERE user_id = ?', [userId]))[0][0].grade;
 
-// Soal yang BOLEH dikerjakan: sesuai kelas siswa, terbit, dan levelnya sudah kebuka.
+// Cek apakah soal boleh diakses siswa: kelas cocok, status published, dan level sudah terbuka
 async function accessibleQuestion(userId, questionId) {
   const grade = await gradeOf(userId);
   const q = await loadFull(db, questionId);
@@ -26,7 +27,7 @@ async function accessibleQuestion(userId, questionId) {
   return { q, grade };
 }
 
-// Sesi milik siswa ini yang belum dikirim dan belum kedaluwarsa.
+// Ambil sesi pengerjaan aktif milik siswa (belum disubmit dan belum kedaluwarsa)
 async function loadSession(userId, sessionId) {
   const [[s]] = await db.query(
     `SELECT *, TIMESTAMPDIFF(SECOND, started_at, NOW()) AS elapsed
@@ -37,20 +38,24 @@ async function loadSession(userId, sessionId) {
   return { s };
 }
 
+// Helper singkat untuk mengirim respons error [status, message]
 const fail = (res, [status, message]) => res.status(status).json({ message });
 
 // ---------------------------------------------------------------- dashboard & daftar
+// GET /learning/dashboard - ringkasan profil, progres level, rekomendasi soal, hari aktif, dan tantangan harian
 exports.dashboard = async (req, res) => {
   const id = req.user.id;
+  // Ambil profil & statistik dasar siswa
   const [[p]] = await db.query(
     `SELECT u.full_name, sp.grade, sp.total_points, sp.total_stars, sp.streak_days FROM users u
      JOIN student_profiles sp ON sp.user_id = u.id WHERE u.id = ?`, [id]);
   const levels = await levelStatuses(db, id, p.grade);
+  // Hitung jumlah soal berbeda yang sudah dijawab benar beserta rata-rata skornya
   const [[s]] = await db.query(
     `SELECT COUNT(DISTINCT question_id) AS done, COALESCE(ROUND(AVG(score)), 0) AS avg_score
      FROM student_answers WHERE student_id = ? AND is_correct = 1`, [id]);
 
-  // rekomendasi: soal pertama yang belum dibenerin di level yang sudah kebuka
+  // Cari rekomendasi soal berikutnya: soal pertama yang belum benar di level yang sudah terbuka
   const open = levels.filter((l) => l.unlocked).map((l) => l.level_id);
   const [[next]] = await db.query(
     `SELECT id, title, level_id FROM questions
@@ -58,9 +63,11 @@ exports.dashboard = async (req, res) => {
        AND id NOT IN (SELECT question_id FROM student_answers WHERE student_id = ? AND is_correct = 1)
      ORDER BY level_id, id LIMIT 1`, [p.grade, open, id]);
 
+  // Ambil daftar tanggal aktif 7 hari terakhir untuk kalender mingguan
   const [days] = await db.query(
     `SELECT DISTINCT DATE(created_at) AS d FROM student_answers
      WHERE student_id = ? AND created_at >= CURDATE() - INTERVAL 6 DAY`, [id]);
+  // Hitung progres tantangan harian hari ini & cek apakah bonus sudah diklaim
   const [[today]] = await db.query(
     `SELECT COUNT(DISTINCT question_id) AS n FROM student_answers
      WHERE student_id = ? AND is_correct = 1 AND DATE(created_at) = CURDATE()`, [id]);
@@ -77,11 +84,12 @@ exports.dashboard = async (req, res) => {
   });
 };
 
+// GET /learning/levels - daftar status buka/kunci dan progres setiap level siswa
 exports.levels = async (req, res) => {
   res.json(await levelStatuses(db, req.user.id, await gradeOf(req.user.id)));
 };
 
-// soal untuk kelas siswa + nilai terbaik & jumlah percobaan masing-masing
+// GET /learning/questions - daftar soal sesuai kelas siswa beserta jumlah percobaan & skor terbaik
 exports.questions = async (req, res) => {
   const grade = await gradeOf(req.user.id);
   const params = [req.user.id, grade];
@@ -95,6 +103,7 @@ exports.questions = async (req, res) => {
   res.json(rows);
 };
 
+// GET /learning/questions/:id - ambil detail soal versi siswa (tanpa kunci jawaban)
 exports.questionDetail = async (req, res) => {
   const { q, error } = await accessibleQuestion(req.user.id, req.params.id);
   if (error) return fail(res, error);
@@ -102,6 +111,7 @@ exports.questionDetail = async (req, res) => {
 };
 
 // ---------------------------------------------------------------- sesi pengerjaan
+// POST /learning/start - mulai sesi pengerjaan baru dan catat waktu mulai di server
 exports.start = async (req, res) => {
   const { q, error } = await accessibleQuestion(req.user.id, req.body.question_id);
   if (error) return fail(res, error);
@@ -110,7 +120,7 @@ exports.start = async (req, res) => {
   res.status(201).json({ session_id: id, time_limit_sec: q.config?.time_limit_sec || null });
 };
 
-// cek satu tahap (Level 2 & 3). Jawaban salah dicatat di sesi dan sedikit mengurangi nilai akhir.
+// POST /learning/check-stage - cek satu tahap (Level 2 & 3); salah cek dicatat di server
 exports.checkStage = async (req, res) => {
   const { session_id, stage, answer } = req.body;
   const { s, error } = await loadSession(req.user.id, session_id);
@@ -123,7 +133,7 @@ exports.checkStage = async (req, res) => {
   res.json({ correct: r.correct, feedback: r.feedback });
 };
 
-// setiap petunjuk dihitung di server: nilai & bonus "tanpa petunjuk" tidak bisa dicurangi dari browser
+// POST /learning/hint - ambil petunjuk tahap tertentu sekaligus menambah hitungan hints_used di server
 exports.hint = async (req, res) => {
   const { session_id, stage } = req.body;
   const { s, error } = await loadSession(req.user.id, session_id);
@@ -132,6 +142,7 @@ exports.hint = async (req, res) => {
   if (!q || !STAGES[q.level_id].includes(Number(stage))) return res.status(400).json({ message: 'Tahap tidak valid.' });
 
   await db.query('UPDATE attempt_sessions SET hints_used = hints_used + 1 WHERE id = ?', [s.id]);
+  // Petunjuk bawaan jika guru tidak mengisi petunjuk khusus pada soal
   const fallback = {
     1: 'Baca ceritanya pelan-pelan. Angka mana yang dipakai untuk menghitung?',
     2: 'Tanya dirimu: jumlahnya jadi lebih banyak atau lebih sedikit?',
@@ -142,8 +153,8 @@ exports.hint = async (req, res) => {
 };
 
 // ---------------------------------------------------------------- submit
-// Semua tahap dinilai ulang di server. Sesi dikunci dulu lewat UPDATE ... WHERE submitted_at IS NULL,
-// jadi kalau tombol diklik dua kali / request dikirim ulang, hanya satu yang diproses (reward tidak dobel).
+// POST /learning/submit - nilai ulang semua tahap di server, simpan hasil, hitung skor, streak, progres, dan reward.
+// Sesi dikunci dulu dengan UPDATE ... WHERE submitted_at IS NULL agar klik ganda tidak menghasilkan reward dobel.
 exports.submit = async (req, res) => {
   const { session_id, answers, timed_out } = req.body;
   if (answers == null || typeof answers !== 'object') return res.status(400).json({ message: 'Data jawaban tidak valid.' });
@@ -153,7 +164,7 @@ exports.submit = async (req, res) => {
   const { q, grade, error: qErr } = await accessibleQuestion(req.user.id, s.question_id);
   if (qErr) return fail(res, qErr);
 
-  // aturan timer: lewat batas waktu (+ toleransi jaringan) = tidak lulus, walau jawabannya benar
+  // Aturan timer: jika lewat batas waktu (+ toleransi jaringan), dianggap tidak lulus meski jawaban benar
   const limit = q.config?.time_limit_sec || null;
   const overtime = isOvertime(limit, s.elapsed);
   const graded = gradeAll(q, answers);
@@ -163,6 +174,7 @@ exports.submit = async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
+    // Kunci sesi secara atomik agar satu sesi hanya bisa disubmit sekali
     const [lock] = await conn.query(
       'UPDATE attempt_sessions SET submitted_at = NOW() WHERE id = ? AND submitted_at IS NULL', [s.id]);
     if (!lock.affectedRows) {
@@ -170,16 +182,19 @@ exports.submit = async (req, res) => {
       return res.status(409).json({ message: 'Jawaban untuk sesi ini sudah dikirim.' });
     }
 
+    // Hitung nomor percobaan keberapa serta cek apakah soal ini sudah pernah dijawab benar sebelumnya
     const [[prev]] = await conn.query(
       'SELECT COUNT(*) AS n, COALESCE(MAX(is_correct), 0) AS ever FROM student_answers WHERE student_id = ? AND question_id = ?',
       [req.user.id, q.id]);
     const attempt = prev.n + 1;
+    // Hitung skor akhir dan poin/bintang reward
     const score = computeScore({ correct, attempt, hints: s.hints_used, wrongChecks: s.wrong_checks });
     const rw = computeRewards({
       correct, firstWin: correct && !prev.ever, level: q.level_id, attempt,
       hints: s.hints_used, limitSec: limit, elapsedSec: s.elapsed,
     });
 
+    // Simpan ringkasan jawaban dan detail jawaban per tahap
     const [ins] = await conn.query(
       `INSERT INTO student_answers (student_id, question_id, session_id, attempt_no, is_correct, score, hints_used,
          duration_sec, timed_out, points_earned, stars_earned) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
@@ -188,13 +203,14 @@ exports.submit = async (req, res) => {
       await conn.query('INSERT INTO answer_details (answer_id, stage, given_answer, is_correct) VALUES (?,?,?,?)',
         [ins.insertId, d.stage, JSON.stringify(d.given), d.correct]);
 
-    // streak: lanjut kalau kemarin juga belajar, reset ke 1 kalau bolong
+    // Tambah poin/bintang dan perbarui streak harian (lanjut jika kemarin aktif, reset ke 1 jika bolong)
     await conn.query(
       `UPDATE student_profiles SET total_points = total_points + ?, total_stars = total_stars + ?,
          streak_days = CASE WHEN last_active_date = CURDATE() THEN streak_days
                             WHEN last_active_date = CURDATE() - INTERVAL 1 DAY THEN streak_days + 1 ELSE 1 END,
          last_active_date = CURDATE() WHERE user_id = ?`, [rw.points, rw.stars, req.user.id]);
 
+    // Sinkronkan progres level, berikan badge baru, dan cek bonus tantangan harian
     const statuses = await levelStatuses(conn, req.user.id, grade);
     await syncProgress(conn, req.user.id, statuses);
     const reward = await awardBadges(conn, req.user.id, statuses, { correct, hints: s.hints_used });
@@ -203,6 +219,7 @@ exports.submit = async (req, res) => {
       [req.user.id, `${q.title} • ${correct ? 'benar' : 'salah'}`]);
     await conn.commit();
 
+    // Ambil feedback dari tahap pertama yang salah jika belum berhasil
     const firstWrong = graded.details.find((d) => !d.correct);
     res.json({
       answer_id: ins.insertId,
@@ -227,6 +244,7 @@ exports.submit = async (req, res) => {
 };
 
 // ---------------------------------------------------------------- riwayat, progres, reward
+// GET /learning/history - ambil hingga 100 riwayat pengerjaan terbaru milik siswa
 exports.history = async (req, res) => {
   const [rows] = await db.query(
     `SELECT sa.id, q.title, q.level_id, sa.attempt_no, sa.is_correct, sa.score, sa.hints_used,
@@ -236,7 +254,7 @@ exports.history = async (req, res) => {
   res.json(rows);
 };
 
-// detail satu pengerjaan milik siswa sendiri (jawaban yang ia kirim, per tahap)
+// GET /learning/history/:id - detail satu pengerjaan milik siswa sendiri beserta uraian jawaban per tahap
 exports.historyDetail = async (req, res) => {
   const [[a]] = await db.query(
     `SELECT sa.*, q.title, q.level_id, q.story, q.explanation FROM student_answers sa
@@ -252,6 +270,7 @@ exports.historyDetail = async (req, res) => {
   });
 };
 
+// GET /learning/progress - ringkasan progres per level dan per soal sesuai kelas siswa
 exports.progress = async (req, res) => {
   const grade = await gradeOf(req.user.id);
   const levels = await levelStatuses(db, req.user.id, grade);
@@ -264,6 +283,7 @@ exports.progress = async (req, res) => {
   res.json({ grade, levels, questions });
 };
 
+// GET /learning/rewards - ambil total poin, bintang, streak, dan daftar semua badge (yang sudah & belum diraih)
 exports.rewards = async (req, res) => {
   const [[p]] = await db.query(
     'SELECT total_points, total_stars, streak_days FROM student_profiles WHERE user_id = ?', [req.user.id]);

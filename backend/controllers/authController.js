@@ -1,16 +1,21 @@
-// Registrasi, login, profil. Password disimpan & dibandingkan sebagai teks biasa (tanpa hash).
+// Endpoint autentikasi & profil: registrasi siswa/guru, login, ambil profil, ubah profil, dan logout.
+// Catatan: password disimpan dan dibandingkan sebagai teks biasa (tanpa hash).
 const jwt = require('jsonwebtoken');
 const db = require('../config/db');
 
+// Helper membuat token JWT berisi id, role, dan nama pengguna
 const sign = (u) =>
   jwt.sign({ id: u.id, role: u.role, name: u.full_name }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   });
 
+// Helper mengecek field wajib mana saja yang masih kosong
 const empty = (obj, keys) => keys.filter((k) => !String(obj[k] ?? '').trim());
 
+// POST /auth/register/student - pendaftaran akun siswa baru
 exports.registerStudent = async (req, res) => {
   const { full_name, username, grade, password, confirm_password } = req.body;
+  // Validasi input dasar siswa
   if (empty(req.body, ['full_name', 'username', 'grade', 'password']).length)
     return res.status(400).json({ message: 'Semua kolom wajib diisi.' });
   const cleanName = String(full_name).trim();
@@ -24,9 +29,11 @@ exports.registerStudent = async (req, res) => {
 
   const conn = await db.getConnection();
   try {
+    // Pastikan username belum terpakai
     const [dup] = await conn.query('SELECT id FROM users WHERE username = ?', [cleanUser]);
     if (dup.length) return res.status(409).json({ message: 'Username sudah dipakai.' });
 
+    // Simpan akun, profil siswa, progres awal (Level 1 terbuka), dan log dalam satu transaksi
     await conn.beginTransaction();
     const [r] = await conn.query(
       "INSERT INTO users (role, full_name, username, password) VALUES ('student', ?, ?, ?)",
@@ -46,8 +53,10 @@ exports.registerStudent = async (req, res) => {
   }
 };
 
+// POST /auth/register/teacher - pendaftaran akun guru (menunggu verifikasi admin)
 exports.registerTeacher = async (req, res) => {
   const { full_name, nip, email, password, confirm_password } = req.body;
+  // Validasi input dasar guru
   if (empty(req.body, ['full_name', 'nip', 'email', 'password']).length)
     return res.status(400).json({ message: 'Semua kolom wajib diisi.' });
   const cleanName = String(full_name).trim();
@@ -61,11 +70,12 @@ exports.registerTeacher = async (req, res) => {
 
   const conn = await db.getConnection();
   try {
+    // Pastikan NIP dan email belum terdaftar
     const [dup] = await conn.query('SELECT id FROM users WHERE username = ? OR email = ?', [cleanNip, cleanEmail]);
     if (dup.length) return res.status(409).json({ message: 'NIP atau email sudah terdaftar.' });
 
     await conn.beginTransaction();
-    // username guru = NIP, status awal selalu pending
+    // Username guru memakai NIP dan status verifikasi awalnya selalu pending
     const [r] = await conn.query(
       "INSERT INTO users (role, full_name, username, email, password) VALUES ('teacher', ?, ?, ?, ?)",
       [cleanName, cleanNip, cleanEmail, password]);
@@ -82,18 +92,21 @@ exports.registerTeacher = async (req, res) => {
   }
 };
 
+// POST /auth/login - verifikasi kredensial dan terbitkan token JWT
 exports.login = async (req, res) => {
   const { username, password } = req.body;
   if (!username || !password) return res.status(400).json({ message: 'Username dan kata sandi wajib diisi.' });
 
+  // Ambil data user beserta status verifikasi (khusus guru)
   const [rows] = await db.query(
     `SELECT u.*, tp.verification_status FROM users u
      LEFT JOIN teacher_profiles tp ON tp.user_id = u.id WHERE u.username = ?`, [username.trim()]);
   const user = rows[0];
-  // pesan sengaja disamain biar ga bocorin username mana yang ada
+  // Pesan error disamakan agar tidak membocorkan apakah username terdaftar
   if (!user || String(password) !== user.password)
     return res.status(401).json({ message: 'Username atau kata sandi salah.' });
   if (!user.is_active) return res.status(403).json({ message: 'Akun kamu dinonaktifkan.' });
+  // Tolak login jika guru belum disetujui admin
   if (user.role === 'teacher' && user.verification_status !== 'approved')
     return res.status(403).json({ message: 'Akun guru belum disetujui.', status: user.verification_status });
 
@@ -101,6 +114,7 @@ exports.login = async (req, res) => {
   res.json({ token: sign(user), user: { id: user.id, role: user.role, full_name: user.full_name } });
 };
 
+// GET /auth/me - ambil profil pengguna yang sedang login (termasuk poin/bintang jika siswa)
 exports.me = async (req, res) => {
   const [rows] = await db.query(
     `SELECT u.id, u.role, u.full_name, u.username, u.email, u.created_at,
@@ -110,13 +124,14 @@ exports.me = async (req, res) => {
   res.json(rows[0]);
 };
 
-// ubah nama / email / password (semua role). Kelas siswa ga bisa diubah sendiri.
+// PUT /auth/profile - ubah nama, email, atau kata sandi untuk semua role (kelas siswa tidak bisa diubah sendiri)
 exports.updateProfile = async (req, res) => {
   const { full_name, email, current_password, new_password } = req.body;
   const cleanName = String(full_name || '').trim();
   if (!cleanName) return res.status(400).json({ message: 'Nama tidak boleh kosong.' });
   if (cleanName.length < 2) return res.status(400).json({ message: 'Nama lengkap minimal 2 karakter.' });
 
+  // Validasi format & duplikasi email bila diisi
   if (email && String(email).trim()) {
     const cleanEmail = String(email).trim();
     if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) return res.status(400).json({ message: 'Format email tidak valid.' });
@@ -124,10 +139,12 @@ exports.updateProfile = async (req, res) => {
     if (dup.length) return res.status(409).json({ message: 'Email sudah dipakai akun lain.' });
   }
 
+  // Cegah pengisian password lama tanpa password baru
   if (current_password && !new_password) {
     return res.status(400).json({ message: 'Kata sandi baru wajib diisi untuk mengganti kata sandi.' });
   }
 
+  // Jika ingin ganti kata sandi, verifikasi dulu kata sandi lama
   if (new_password) {
     if (String(new_password).length < 6) return res.status(400).json({ message: 'Kata sandi baru minimal 6 karakter.' });
     const [[u]] = await db.query('SELECT password FROM users WHERE id = ?', [req.user.id]);
@@ -136,9 +153,11 @@ exports.updateProfile = async (req, res) => {
     await db.query('UPDATE users SET password = ? WHERE id = ?', [new_password, req.user.id]);
   }
 
+  // Simpan perubahan nama dan email (email lama dipertahankan jika input kosong)
   await db.query('UPDATE users SET full_name = ?, email = COALESCE(?, email) WHERE id = ?',
     [cleanName, email && String(email).trim() ? String(email).trim() : null, req.user.id]);
   res.json({ message: new_password ? 'Kata sandi berhasil diperbarui.' : 'Profil berhasil disimpan.' });
 };
 
+// POST /auth/logout - logout stateless (token cukup dihapus di sisi frontend)
 exports.logout = (req, res) => res.json({ message: 'Berhasil keluar.' }); // JWT stateless: token dibuang di frontend

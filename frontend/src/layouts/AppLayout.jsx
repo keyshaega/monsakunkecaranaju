@@ -10,11 +10,13 @@ import { ConfirmModal } from '../components/ui.jsx';
 import Sidebar from '../components/layout/Sidebar.jsx';
 import RightPanel from '../components/layout/RightPanel.jsx';
 
+// Komponen kerangka utama halaman setelah login
 export default function AppLayout() {
   const { user, logout } = useAuth();
   const toast = useToast();
   const nav = useNavigate();
   const location = useLocation();
+  // State buka/tutup drawer mobile (sidebar kiri, panel kanan) dan modal konfirmasi keluar
   const [navOpen, setNavOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
@@ -25,6 +27,7 @@ export default function AppLayout() {
     setPanelOpen(false);
   }, [location.pathname]);
 
+  // Tutup drawer yang terbuka saat pengguna menekan tombol Escape
   useEffect(() => {
     if (!navOpen && !panelOpen) return undefined;
     const onKey = (e) => {
@@ -37,6 +40,7 @@ export default function AppLayout() {
     return () => window.removeEventListener('keydown', onKey);
   }, [navOpen, panelOpen]);
 
+  // Jalankan proses logout, tampilkan notifikasi, lalu arahkan ke halaman login
   const doLogout = () => {
     setConfirmLogout(false);
     logout();
@@ -44,10 +48,12 @@ export default function AppLayout() {
     nav('/login');
   };
 
+  // True jika salah satu drawer (kiri atau kanan) sedang terbuka
   const anyDrawerOpen = navOpen || panelOpen;
 
   return (
     <div className="app-shell">
+      {/* Header ringkas untuk layar kecil/tablet (tombol menu kiri & tombol panel profil kanan) */}
       <header className="compact-bar">
         <div className="compact-bar-left">
           <button
@@ -81,12 +87,14 @@ export default function AppLayout() {
         </div>
       </header>
 
+      {/* Latar gelap transparan di belakang drawer saat dibuka pada layar kecil */}
       <div
         className={'drawer-backdrop' + (anyDrawerOpen ? ' open' : '')}
         onClick={() => { setNavOpen(false); setPanelOpen(false); }}
         aria-hidden="true"
       />
 
+      {/* Kolom kiri: navigasi utama sesuai role */}
       <Sidebar
         user={user}
         open={navOpen}
@@ -94,16 +102,19 @@ export default function AppLayout() {
         onRequestLogout={() => { setNavOpen(false); setConfirmLogout(true); }}
       />
 
+      {/* Kolom tengah: area isi halaman aktif dari React Router */}
       <main className="main-stage">
         <Outlet />
       </main>
 
+      {/* Kolom kanan: panel informasi profil & ringkasan aktivitas */}
       <RightPanel
         user={user}
         open={panelOpen}
         onClose={() => setPanelOpen(false)}
       />
 
+      {/* Modal konfirmasi sebelum benar-benar keluar dari akun */}
       {confirmLogout && (
         <ConfirmModal
           title="Yakin ingin keluar dari Monsakun?"

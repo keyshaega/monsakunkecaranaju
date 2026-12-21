@@ -1,10 +1,12 @@
-// Tes aturan skor, bonus, dan timer (tanpa database).
+// Unit test aturan skor, bonus poin/bintang, dan batas waktu (tanpa database).
 const test = require('node:test');
 const assert = require('node:assert');
 const { isOvertime, computeScore, computeRewards, TIME_GRACE_SEC } = require('../services/scoring');
 
+// Parameter dasar untuk tes reward (kemenangan pertama, percobaan 1, tanpa hint/timer)
 const base = { correct: true, firstWin: true, level: 1, attempt: 1, hints: 0, limitSec: null, elapsedSec: 30 };
 
+// ---------- Perhitungan skor (0-100) ----------
 test('skor: benar percobaan pertama tanpa bantuan = 100', () =>
   assert.strictEqual(computeScore({ correct: true, attempt: 1, hints: 0, wrongChecks: 0 }), 100));
 test('skor: salah selalu 0', () =>
@@ -14,6 +16,7 @@ test('skor: percobaan, petunjuk, dan salah-cek mengurangi nilai', () =>
 test('skor: tidak pernah di bawah 40 kalau benar', () =>
   assert.strictEqual(computeScore({ correct: true, attempt: 9, hints: 5, wrongChecks: 9 }), 40));
 
+// ---------- Perhitungan reward (poin, bintang, dan bonus) ----------
 test('reward: jawaban salah tidak dapat poin/bintang', () =>
   assert.deepStrictEqual(computeRewards({ ...base, correct: false }), { points: 0, stars: 0, speedBonus: 0, noHintBonus: 0 }));
 test('reward: mengulang soal yang sudah pernah benar tidak menambah poin', () =>
@@ -40,6 +43,7 @@ test('reward: tantangan bonus kecepatan hanya jika selesai <= separuh waktu', ()
   assert.strictEqual(computeRewards({ ...base, level: 3, limitSec: null, elapsedSec: 1 }).speedBonus, 0); // tanpa timer
 });
 
+// ---------- Pengecekan batas waktu & toleransi ----------
 test('timer: tanpa batas waktu tidak pernah overtime', () => assert.strictEqual(isOvertime(null, 99999), false));
 test('timer: dalam batas dan dalam toleransi jaringan masih sah', () => {
   assert.strictEqual(isOvertime(180, 180), false);

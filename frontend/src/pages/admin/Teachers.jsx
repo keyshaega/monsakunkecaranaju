@@ -5,17 +5,22 @@ import { useFetch } from '../../hooks/useFetch.js';
 import { useToast } from '../../contexts/ToastContext.jsx';
 import { Async, ConfirmModal, Empty, ErrorBox, fmtDate } from '../../components/ui.jsx';
 
+// Daftar tab filter status dan label bahasa Indonesia untuk status verifikasi
 const TABS = [['pending', 'Menunggu'], ['approved', 'Disetujui'], ['rejected', 'Ditolak'], ['', 'Semua']];
 const LABEL = { pending: 'Menunggu', approved: 'Disetujui', rejected: 'Ditolak' };
 
+// Komponen halaman verifikasi pendaftaran guru
 export default function Teachers() {
   const toast = useToast();
+  // State tab aktif (default 'pending') dan data guru sesuai tab
   const [tab, setTab] = useState('pending');
   const state = useFetch(() => api.teachers(tab), [tab]);
+  // State target guru yang akan ditolak, pesan error, dan status proses
   const [reject, setReject] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Handler menyetujui pendaftaran guru
   const approve = async (t) => {
     setError('');
     try {
@@ -27,6 +32,7 @@ export default function Teachers() {
       toast.error(e.message);
     }
   };
+  // Handler konfirmasi menolak pendaftaran guru
   const doReject = async () => {
     if (!reject || busy) return;
     setBusy(true);
@@ -47,8 +53,10 @@ export default function Teachers() {
   return (
     <div className="page wide">
       <h1>Verifikasi Guru</h1>
+      {/* Tombol tab filter status verifikasi */}
       <div className="tabs">{TABS.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
       {error && <ErrorBox error={error} />}
+      {/* Tabel daftar guru sesuai tab yang dipilih */}
       <Async state={state}>
         {(rows) => rows.length === 0 ? <Empty>Tidak ada data guru di tab ini.</Empty> : (
           <div className="table-container table-h-tabs">
@@ -71,6 +79,7 @@ export default function Teachers() {
           </div>
         )}
       </Async>
+      {/* Modal konfirmasi sebelum menolak pendaftaran guru */}
       {reject && (
         <ConfirmModal
           title="Tolak pendaftaran guru?"

@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import Mascot from '../assets/Mascot.jsx';
 
+// Indikator loading bermaskot saat data sedang dimuat
 export const Loading = ({ text = 'Sedang memuat data…' }) => (
   <div className="loading-box" role="status" aria-live="polite">
     <Mascot size={64} className="mascot-float" />
@@ -9,6 +10,7 @@ export const Loading = ({ text = 'Sedang memuat data…' }) => (
   </div>
 );
 
+// Kotak pesan error dengan tombol "Coba lagi" opsional
 export const ErrorBox = ({ error, onRetry }) => (
   <div className="alert error alert-row" role="alert">
     <span>{error}</span>
@@ -16,6 +18,7 @@ export const ErrorBox = ({ error, onRetry }) => (
   </div>
 );
 
+// Tampilan keadaan kosong (empty state) saat daftar data belum tersedia
 export const Empty = ({ children, title = 'Belum ada data' }) => (
   <div className="empty">
     <Mascot size={78} className="empty-mascot" />
@@ -24,18 +27,21 @@ export const Empty = ({ children, title = 'Belum ada data' }) => (
   </div>
 );
 
+// Pesan error validasi di bawah kolom input form
 export const FieldError = ({ message }) => (
   message ? <span className="field-error" role="alert">{message}</span> : null
 );
 
-// Bungkus hasil useFetch: nampilin loading/error, kalau udah ada data panggil children(data)
+// Pembungkus hasil useFetch: tampilkan loading/error, lalu render children(data) saat data siap
 export function Async({ state, children }) {
   if (state.loading && !state.data) return <Loading />;
   if (state.error) return <ErrorBox error={state.error} onRetry={state.reload} />;
   return state.data ? children(state.data) : null;
 }
 
+// Dialog modal yang bisa ditutup lewat backdrop, tombol ✕, atau tombol Escape
 export function Modal({ title, onClose, children, size = 'md' }) {
+  // Tutup modal otomatis saat pengguna menekan tombol Escape
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
     window.addEventListener('keydown', onKey);
@@ -44,6 +50,7 @@ export function Modal({ title, onClose, children, size = 'md' }) {
 
   return (
     <div className="modal-back" onClick={onClose}>
+      {/* Hentikan propagasi klik agar klik di dalam kotak modal tidak menutup dialog */}
       <div
         className={`modal modal-${size}`}
         role="dialog"
@@ -61,7 +68,7 @@ export function Modal({ title, onClose, children, size = 'md' }) {
   );
 }
 
-// Konfirmasi buat aksi penting (hapus data, tolak guru, logout, dll)
+// Modal konfirmasi untuk aksi penting (hapus data, tolak guru, logout, dll.)
 export function ConfirmModal({
   title = 'Yakin ingin melanjutkan?',
   text,
@@ -74,6 +81,7 @@ export function ConfirmModal({
   onConfirm,
   onCancel,
 }) {
+  // Ikon lencana disesuaikan dengan tingkat peringatan modal
   const badgeIcon = tone === 'danger' ? '!' : tone === 'warn' ? '!' : '✓';
   return (
     <Modal title={title} onClose={busy ? undefined : onCancel} size="sm">
@@ -86,6 +94,7 @@ export function ConfirmModal({
         {text && <p className="confirm-text">{text}</p>}
         {note && <small className="muted confirm-note">{note}</small>}
       </div>
+      {/* Tombol batal & konfirmasi dinonaktifkan saat aksi sedang diproses */}
       <div className="actions confirm-actions">
         <button type="button" className="btn ghost" disabled={busy} onClick={onCancel}>{cancelText}</button>
         <button
@@ -101,8 +110,10 @@ export function ConfirmModal({
   );
 }
 
+// Kartu statistik ringkas berisi angka utama dan label keterangan
 export const Stat = ({ tone = 'pink', value, label }) => (
   <div className={`stat ${tone}`}><b>{value}</b><span>{label}</span></div>
 );
 
+// Ekspor ulang konstanta level dan helper pemformatan tanggal/durasi agar mudah diimpor dari satu tempat
 export { LEVEL_NAMES, fmtDate, fmtDateTime, fmtDuration } from '../utils/format.js';

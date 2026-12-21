@@ -9,26 +9,32 @@ import { useFetch } from '../../hooks/useFetch.js';
 import { Async, ConfirmModal, Empty, FieldError } from '../../components/ui.jsx';
 import { validateCategoryName } from '../../utils/validate.js';
 
+// Variasi warna kartu dan ikon default untuk tiap kategori
 const TONES = ['pink', 'mint', 'yellow', 'purple'];
 const CAT_ICONS = ['➕', '➖', '✖️', '➗', '🧩', '📐', '🔢', '⭐'];
 
+// Komponen halaman manajemen dan daftar kategori soal
 export default function Categories() {
   const { user } = useAuth();
   const toast = useToast();
+  // Cek hak akses: hanya admin yang bisa tambah, ubah, dan hapus kategori
   const isAdmin = user.role === 'admin';
   const state = useFetch(api.categories);
 
+  // State form tambah, pencarian, edit inline, konfirmasi hapus, dan status loading
   const [name, setName] = useState('');
   const [nameErr, setNameErr] = useState('');
   const [search, setSearch] = useState('');
-  const [editing, setEditing] = useState(null); // { id, name }
+  const [editing, setEditing] = useState(null); // Menyimpan { id, name } saat edit inline
   const [editErr, setEditErr] = useState('');
   const [toDelete, setToDelete] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  // Handler untuk membuat kategori baru
   const create = async (e) => {
     e.preventDefault();
     if (busy) return;
+    // Validasi nama kategori sebelum kirim ke server
     const err = validateCategoryName(name);
     setNameErr(err);
     if (err) {
@@ -50,6 +56,7 @@ export default function Categories() {
     }
   };
 
+  // Handler untuk menyimpan perubahan nama kategori yang sedang diedit
   const saveEdit = async () => {
     if (!editing || busy) return;
     const err = validateCategoryName(editing.name);
@@ -73,6 +80,7 @@ export default function Categories() {
     }
   };
 
+  // Handler konfirmasi hapus kategori yang dipilih
   const confirmRemove = async () => {
     if (!toDelete || busy) return;
     setBusy(true);
@@ -91,6 +99,7 @@ export default function Categories() {
 
   return (
     <div className="page wide">
+      {/* Header halaman dan ringkasan jumlah kategori serta soal */}
       <div className="page-head row-between">
         <div>
           <h1>Kategori Soal</h1>
@@ -110,6 +119,7 @@ export default function Categories() {
         )}
       </div>
 
+      {/* Form tambah kategori (khusus admin) dan kolom pencarian */}
       <div className="cat-controls">
         {isAdmin && (
           <form className="panel cat-add-card" onSubmit={create} noValidate>
@@ -146,8 +156,10 @@ export default function Categories() {
         </div>
       </div>
 
+      {/* Daftar kartu kategori hasil filter pencarian */}
       <Async state={state}>
         {(rows) => {
+          // Saring kategori berdasarkan kata kunci pencarian
           const filtered = rows.filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase()));
           if (filtered.length === 0) {
             return (
@@ -162,6 +174,7 @@ export default function Categories() {
             <div className="category-scroll">
               <div className="category-grid">
                 {filtered.map((c, idx) => {
+                  // Pilih warna dan ikon secara bergantian per kartu
                   const tone = TONES[idx % TONES.length];
                   const icon = CAT_ICONS[idx % CAT_ICONS.length];
                   const isEditing = editing?.id === c.id;
@@ -172,6 +185,7 @@ export default function Categories() {
                         <span className="chip">{c.question_count} soal</span>
                       </div>
 
+                      {/* Tampilkan input edit inline jika kartu ini sedang diedit */}
                       {isEditing ? (
                         <div className="category-edit-box">
                           <input
@@ -228,6 +242,7 @@ export default function Categories() {
         }}
       </Async>
 
+      {/* Modal konfirmasi sebelum menghapus kategori */}
       {toDelete && (
         <ConfirmModal
           title="Yakin ingin menghapus data ini?"

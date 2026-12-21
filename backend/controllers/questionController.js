@@ -1,16 +1,20 @@
-// CRUD bank soal buat guru & admin.
-// Aturan: admin bebas, guru cuma boleh ubah/hapus soal buatannya sendiri.
+// CRUD bank soal untuk guru & admin.
+// Aturan akses: admin bebas mengelola semua soal, guru hanya boleh ubah/hapus soal buatannya sendiri.
 const db = require('../config/db');
 const { loadFull, saveChildren } = require('../models/questionModel');
 const { validateQuestion } = require('../services/questionValidator');
 
+// Cek hak ubah/hapus: admin atau pembuat soal itu sendiri
 const canEdit = (user, q) => user.role === 'admin' || q.created_by === user.id;
 
+// Helper mencatat aktivitas CRUD soal ke activity_logs
 const log = (userId, action, detail) =>
   db.query('INSERT INTO activity_logs (user_id, action, detail) VALUES (?,?,?)', [userId, action, detail]);
 
+// GET /questions - daftar bank soal dengan filter level, kelas, kategori, status, judul, atau milik sendiri
 exports.list = async (req, res) => {
   const { level, grade, category_id, status, search, mine } = req.query;
+  // Susun filter WHERE secara dinamis sesuai parameter query
   const where = ['1=1'];
   const p = [];
   if (level) { where.push('q.level_id = ?'); p.push(Number(level)); }
@@ -25,15 +29,18 @@ exports.list = async (req, res) => {
             c.name AS category, u.full_name AS creator
      FROM questions q JOIN categories c ON c.id = q.category_id JOIN users u ON u.id = q.created_by
      WHERE ${where.join(' AND ')} ORDER BY q.updated_at DESC`, p);
+  // Sertakan flag can_edit agar UI tahu tombol edit/hapus boleh ditampilkan
   res.json(rows.map((q) => ({ ...q, can_edit: canEdit(req.user, q) })));
 };
 
+// GET /questions/:id - ambil detail lengkap satu soal beserta kartu & opsinya
 exports.detail = async (req, res) => {
   const q = await loadFull(db, req.params.id);
   if (!q) return res.status(404).json({ message: 'Soal tidak ditemukan.' });
   res.json({ ...q, can_edit: canEdit(req.user, q) });
 };
 
+// POST /questions - validasi dan simpan soal baru beserta kartu & opsi dalam transaksi
 exports.create = async (req, res) => {
   const err = validateQuestion(req.body);
   if (err) return res.status(400).json({ message: err });
@@ -48,6 +55,7 @@ exports.create = async (req, res) => {
       [b.title.trim(), b.story.trim(), b.equation?.trim() || null, Number(b.grade), Number(b.level_id),
         Number(b.category_id), b.difficulty, b.explanation?.trim() || null, JSON.stringify(b.config || {}),
         b.status, req.user.id]);
+    // Simpan kartu kalimat/langkah dan pilihan opsi terkait soal
     await saveChildren(conn, r.insertId, b.cards, b.options);
     await conn.commit();
     await log(req.user.id, 'create_question', b.title.trim());
@@ -60,6 +68,7 @@ exports.create = async (req, res) => {
   }
 };
 
+// PUT /questions/:id - perbarui soal yang ada (cek kepemilikan terlebih dahulu)
 exports.update = async (req, res) => {
   const existing = await loadFull(db, req.params.id);
   if (!existing) return res.status(404).json({ message: 'Soal tidak ditemukan.' });
@@ -78,6 +87,7 @@ exports.update = async (req, res) => {
       [b.title.trim(), b.story.trim(), b.equation?.trim() || null, Number(b.grade), Number(b.level_id),
         Number(b.category_id), b.difficulty, b.explanation?.trim() || null, JSON.stringify(b.config || {}),
         b.status, existing.id]);
+    // Ganti ulang data kartu & opsi anak sesuai input terbaru
     await saveChildren(conn, existing.id, b.cards, b.options);
     await conn.commit();
     await log(req.user.id, 'update_question', b.title.trim());
@@ -90,6 +100,7 @@ exports.update = async (req, res) => {
   }
 };
 
+// DELETE /questions/:id - hapus soal (cek kepemilikan; relasi anak ikut terhapus lewat cascade)
 exports.remove = async (req, res) => {
   const q = await loadFull(db, req.params.id);
   if (!q) return res.status(404).json({ message: 'Soal tidak ditemukan.' });

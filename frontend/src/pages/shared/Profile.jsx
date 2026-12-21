@@ -8,12 +8,14 @@ import { Async, FieldError, fmtDate } from '../../components/ui.jsx';
 import UserAvatar from '../../assets/UserAvatar.jsx';
 import { validatePasswordChange, validateProfileInfo } from '../../utils/validate.js';
 
+// Label tampilan role dalam bahasa Indonesia
 const ROLE_LABELS = {
   student: 'Siswa',
   teacher: 'Guru',
   admin: 'Administrator',
 };
 
+// Konten utama halaman profil setelah data user berhasil dimuat
 function ProfileContent({ me, onUpdated }) {
   const { refresh } = useAuth();
   const toast = useToast();
@@ -29,16 +31,19 @@ function ProfileContent({ me, onUpdated }) {
   const [pwBusy, setPwBusy] = useState(false);
   const [showPw, setShowPw] = useState({ cur: false, next: false, conf: false });
 
+  // Handler perubahan input informasi akun (hapus pesan error saat user mengetik)
   const setInfoField = (k) => (e) => {
     setInfo((prev) => ({ ...prev, [k]: e.target.value }));
     if (infoErr[k]) setInfoErr((prev) => ({ ...prev, [k]: '' }));
   };
 
+  // Handler perubahan input kata sandi (hapus pesan error saat user mengetik)
   const setPwField = (k) => (e) => {
     setPw((prev) => ({ ...prev, [k]: e.target.value }));
     if (pwErr[k]) setPwErr((prev) => ({ ...prev, [k]: '' }));
   };
 
+  // Validasi dan simpan pembaruan nama serta email ke server
   const saveInfo = async (e) => {
     e.preventDefault();
     if (infoBusy) return;
@@ -65,6 +70,7 @@ function ProfileContent({ me, onUpdated }) {
     }
   };
 
+  // Validasi dan kirim permintaan ganti kata sandi ke server
   const savePassword = async (e) => {
     e.preventDefault();
     if (pwBusy) return;
@@ -83,10 +89,12 @@ function ProfileContent({ me, onUpdated }) {
         current_password: pw.current_password,
         new_password: pw.new_password,
       });
+      // Kosongkan kolom kata sandi setelah berhasil diperbarui
       setPw({ current_password: '', new_password: '', confirm_password: '' });
       setPwErr({});
       toast.success(r.message || 'Kata sandi berhasil diperbarui.');
     } catch (err) {
+      // Tampilkan error tepat di kolom kata sandi lama jika ditolak server
       if (err.message.toLowerCase().includes('lama')) {
         setPwErr({ current_password: err.message });
       }
@@ -96,6 +104,7 @@ function ProfileContent({ me, onUpdated }) {
     }
   };
 
+  // Teks lencana peran & identitas singkat sesuai role akun
   const roleText = me.role === 'student'
     ? `Siswa • Kelas ${me.grade} SD`
     : me.role === 'teacher'
@@ -104,6 +113,7 @@ function ProfileContent({ me, onUpdated }) {
 
   return (
     <>
+      {/* Kartu identitas pengguna beserta statistik ringkas khusus siswa */}
       <section className="profile-hero">
         <div className="profile-identity">
           <UserAvatar size={88} src={me.avatar_url} name={me.full_name} className="profile-avatar-ring" />
@@ -126,7 +136,9 @@ function ProfileContent({ me, onUpdated }) {
         )}
       </section>
 
+      {/* Grid dua kolom: Form Informasi Akun dan Form Ganti Kata Sandi */}
       <div className="profile-grid">
+        {/* Form pembaruan nama lengkap & email */}
         <form className="panel profile-card" onSubmit={saveInfo} noValidate>
           <div className="card-head">
             <h3>Informasi Akun</h3>
@@ -177,6 +189,7 @@ function ProfileContent({ me, onUpdated }) {
           </div>
         </form>
 
+        {/* Form penggantian kata sandi dengan tombol lihat/sembunyi tiap kolom */}
         <form className="panel profile-card" onSubmit={savePassword} noValidate>
           <div className="card-head">
             <h3>Keamanan &amp; Kata Sandi</h3>
@@ -251,6 +264,7 @@ function ProfileContent({ me, onUpdated }) {
   );
 }
 
+// Halaman pembungkus Profil: muat data user aktif lalu teruskan ke ProfileContent
 export default function Profile() {
   const state = useFetch(api.me);
   return (
@@ -260,6 +274,7 @@ export default function Profile() {
         <p className="muted">Kelola informasi pribadi dan keamanan akun Monsakun milikmu.</p>
       </div>
       <Async state={state}>
+        {/* Gunakan key komposit agar state form ikut segar saat data profil berubah */}
         {(me) => <ProfileContent key={me.id + me.full_name + (me.email || '')} me={me} onUpdated={state.reload} />}
       </Async>
     </div>

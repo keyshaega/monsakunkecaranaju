@@ -6,17 +6,21 @@ import { useToast } from '../../contexts/ToastContext.jsx';
 import { Async, FieldError } from '../../components/ui.jsx';
 import { validateLevelRow } from '../../utils/validate.js';
 
+// Komponen satu baris tabel untuk mengedit pengaturan tiap level
 function LevelRow({ l, onSaved }) {
   const toast = useToast();
+  // State input lokal per baris, error validasi, dan status simpan
   const [f, setF] = useState({ name: l.name, theme: l.theme, unlock_min_score: l.unlock_min_score });
   const [err, setErr] = useState({});
   const [busy, setBusy] = useState(false);
 
+  // Perbarui nilai field dan bersihkan pesan error di field tersebut
   const setField = (k) => (e) => {
     setF((prev) => ({ ...prev, [k]: e.target.value }));
     if (err[k]) setErr((prev) => ({ ...prev, [k]: '' }));
   };
 
+  // Validasi dan simpan perubahan pengaturan level ke API
   const save = async () => {
     if (busy) return;
     const errs = validateLevelRow(f);
@@ -72,7 +76,9 @@ function LevelRow({ l, onSaved }) {
   );
 }
 
+// Komponen utama halaman manajemen level
 export default function Levels() {
+  // Muat daftar level beserta matriks jumlah soal per kelas dan level
   const state = useFetch(api.levelInfo);
   return (
     <div className="page wide">
@@ -83,6 +89,7 @@ export default function Levels() {
       <Async state={state}>
         {({ levels, matrix }) => (
           <>
+            {/* Panel tabel pengaturan tiap level */}
             <section className="panel">
               <h3>Pengaturan level</h3>
               <p className="muted">&quot;Nilai minimal&quot; adalah rata-rata nilai yang harus dicapai siswa di level ini untuk membuka level berikutnya.</p>
@@ -93,6 +100,7 @@ export default function Levels() {
                 </table>
               </div>
             </section>
+            {/* Panel matriks distribusi soal terbit per kelas dan level */}
             <section className="panel">
               <h3>Jumlah soal terbit per kelas &amp; level</h3>
               <div className="table-container table-h-card mt-sm">
@@ -102,6 +110,7 @@ export default function Levels() {
                     <tr key={g}>
                       <td><b>Kelas {g} SD</b></td>
                       {levels.map((l) => (
+                        // Cari jumlah soal yang cocok dengan pasangan kelas dan level
                         <td key={l.id} className="nowrap">{matrix.find((m) => m.grade === g && m.level_id === l.id)?.total ?? 0}</td>
                       ))}
                     </tr>

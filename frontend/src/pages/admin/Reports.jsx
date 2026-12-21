@@ -4,7 +4,9 @@ import { useFetch } from '../../hooks/useFetch.js';
 import { Async, Empty, LEVEL_NAMES } from '../../components/ui.jsx';
 import Results from '../shared/Results.jsx';
 
+// Komponen halaman laporan pembelajaran admin
 export default function Reports() {
+  // Ambil ringkasan performa per level/kelas dan daftar peringkat siswa
   const state = useFetch(api.summary);
   return (
     <div className="page wide">
@@ -12,6 +14,7 @@ export default function Reports() {
       <Async state={state}>
         {({ perLevel, top }) => (
           <div className="two-col">
+            {/* Panel statistik rata-rata dan tingkat keberhasilan per level & kelas */}
             <section className="panel">
               <h3>Ringkasan per level & kelas</h3>
               {perLevel.length === 0 ? <Empty>Belum ada data pengerjaan.</Empty> : (
@@ -25,6 +28,7 @@ export default function Reports() {
                 </div>
               )}
             </section>
+            {/* Panel papan peringkat siswa berdasarkan total poin */}
             <section className="panel">
               <h3>Peringkat siswa (poin)</h3>
               <div className="scroll-list">
@@ -36,6 +40,7 @@ export default function Reports() {
           </div>
         )}
       </Async>
+      {/* Tabel detail seluruh riwayat pengerjaan siswa (mode embedded) */}
       <Results embedded />
     </div>
   );

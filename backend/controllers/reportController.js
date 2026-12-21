@@ -1,11 +1,13 @@
-// Laporan hasil belajar. Dipakai guru dan admin:
-// guru cuma lihat data dari soal buatannya, admin lihat semuanya.
+// Laporan hasil belajar untuk guru dan admin:
+// guru hanya melihat data dari soal buatannya, sedangkan admin melihat seluruh data.
 const db = require('../config/db');
 const { describeAnswer } = require('../services/answerReader');
 
+// Helper pembatas query: filter created_by jika role guru, tanpa filter jika admin
 const scope = (req) =>
   req.user.role === 'teacher' ? { sql: ' AND q.created_by = ?', p: [req.user.id] } : { sql: '', p: [] };
 
+// GET /teacher/dashboard - ringkasan jumlah soal per level, statistik pengerjaan, dan 8 jawaban terbaru
 exports.teacherDashboard = async (req, res) => {
   const sc = scope(req);
   const [byLevel] = await db.query(
@@ -19,12 +21,13 @@ exports.teacherDashboard = async (req, res) => {
     `SELECT sa.id, u.full_name AS student, q.title, sa.is_correct, sa.score, sa.created_at
      FROM student_answers sa JOIN questions q ON q.id = sa.question_id JOIN users u ON u.id = sa.student_id
      WHERE 1=1 ${sc.sql} ORDER BY sa.created_at DESC LIMIT 8`, sc.p);
+  // Pastikan semua level (1, 2, 3) selalu muncul meski jumlah soalnya 0
   const levels = { 1: 0, 2: 0, 3: 0 };
   byLevel.forEach((r) => { levels[r.level_id] = r.total; });
   res.json({ total_questions: Object.values(levels).reduce((a, b) => a + b, 0), levels, ...stats, recent });
 };
 
-// daftar siswa yang pernah ngerjain soal (dalam scope)
+// GET /reports/students - daftar siswa yang pernah mengerjakan soal dalam scope guru/admin
 exports.students = async (req, res) => {
   const sc = scope(req);
   const [rows] = await db.query(
@@ -36,6 +39,7 @@ exports.students = async (req, res) => {
   res.json(rows);
 };
 
+// GET /reports/results - daftar hingga 300 hasil pengerjaan siswa (bisa difilter per soal atau per siswa)
 exports.results = async (req, res) => {
   const sc = scope(req);
   const p = [...sc.p];
@@ -51,7 +55,7 @@ exports.results = async (req, res) => {
   res.json(rows);
 };
 
-// jawaban siswa dibikin terbaca (id kartu/opsi diganti teksnya)
+// GET /reports/results/:id - detail satu pengerjaan siswa dengan jawaban yang sudah diterjemahkan ke teks
 exports.resultDetail = async (req, res) => {
   const sc = scope(req);
   const [[a]] = await db.query(
@@ -62,7 +66,7 @@ exports.resultDetail = async (req, res) => {
   res.json({ ...a, details: await describeAnswer(db, a) });
 };
 
-// ringkasan untuk halaman Laporan admin
+// GET /reports/summary - rekap performa per level & kelas serta 5 siswa dengan poin tertinggi
 exports.summary = async (req, res) => {
   const [perLevel] = await db.query(
     `SELECT q.level_id, q.grade, COUNT(*) AS attempts, ROUND(AVG(sa.score)) AS avg_score,

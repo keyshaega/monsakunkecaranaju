@@ -2,6 +2,7 @@
 // Proporsi asli dipertahankan melalui object-fit: contain.
 import mascotPng from './mascot-musang.png';
 
+// Komponen gambar maskot dengan ukuran, teks alternatif, dan class opsional
 export default function Mascot({ size = 140, alt = 'Maskot Monsakun', className = '' }) {
   return (
     <img

@@ -10,14 +10,19 @@ import { Async, ConfirmModal, Empty, LEVEL_NAMES, ErrorBox } from '../../compone
 export default function QuestionList() {
   const base = useBase();
   const toast = useToast();
+  // State filter pencarian dan penyaringan daftar soal
   const [f, setF] = useState({ search: '', level: '', grade: '', category_id: '', status: '', mine: '' });
+  // Helper untuk mengubah satu field filter
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  // Muat daftar soal ulang setiap kali salah satu filter berubah
   const list = useFetch(() => api.listQuestions(f), [f.search, f.level, f.grade, f.category_id, f.status, f.mine]);
   const cats = useFetch(api.categories);
+  // State modal konfirmasi hapus, status proses, dan pesan error
   const [toDelete, setToDelete] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  // Hapus soal yang dipilih lalu segarkan tabel daftar soal
   const remove = async () => {
     if (!toDelete || busy) return;
     setBusy(true);
@@ -39,6 +44,7 @@ export default function QuestionList() {
     <div className="page wide">
       <div className="row-between"><h1>Bank Soal</h1><Link className="btn primary" to={`${base}/soal/baru`}>+ Tambah soal</Link></div>
 
+      {/* Toolbar pencarian judul & filter level, kelas, kategori, status, serta pembuat */}
       <div className="toolbar">
         <input placeholder="Cari judul soal…" value={f.search} onChange={set('search')} />
         <select value={f.level} onChange={set('level')}><option value="">Semua level</option>{[1, 2, 3].map((l) => <option key={l} value={l}>Level {l}</option>)}</select>
@@ -49,6 +55,7 @@ export default function QuestionList() {
       </div>
       {error && <ErrorBox error={error} />}
 
+      {/* Tabel daftar soal beserta tombol Lihat, Edit, dan Hapus (sesuai izin can_edit) */}
       <Async state={list}>
         {(rows) => rows.length === 0 ? <Empty>Belum ada soal yang cocok dengan filter.</Empty> : (
           <>
@@ -78,6 +85,7 @@ export default function QuestionList() {
         )}
       </Async>
 
+      {/* Modal konfirmasi penghapusan soal */}
       {toDelete && (
         <ConfirmModal
           title="Yakin ingin menghapus data ini?"

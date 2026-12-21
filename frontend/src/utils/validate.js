@@ -1,9 +1,13 @@
 // Kumpulan helper validasi input di frontend (melengkapi validasi di backend)
 
+// Cek apakah nilai tidak kosong setelah di-trim
 export const isFilled = (v) => String(v ?? '').trim().length > 0;
+// Cek format email dasar (ada teks, @, dan domain)
 export const isValidEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '').trim());
+// Cek apakah nilai berupa angka valid (bukan kosong/NaN/Infinity)
 export const isFiniteNumber = (v) => v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v));
 
+// Validasi form login (username & kata sandi wajib diisi)
 export function validateLogin(f) {
   const err = {};
   if (!isFilled(f.username)) err.username = 'Username wajib diisi.';
@@ -11,12 +15,14 @@ export function validateLogin(f) {
   return err;
 }
 
+// Validasi form pendaftaran siswa atau guru berdasarkan roleMode
 export function validateRegister(f, roleMode) {
   const err = {};
   const name = String(f.full_name || '').trim();
   if (!name) err.full_name = 'Nama lengkap wajib diisi.';
   else if (name.length < 2) err.full_name = 'Nama lengkap minimal 2 karakter.';
 
+  // Siswa butuh username & kelas (1-3), guru butuh NIP (8-20 digit) & email
   if (roleMode === 'student') {
     const uname = String(f.username || '').trim();
     if (!uname) err.username = 'Username wajib diisi.';
@@ -33,6 +39,7 @@ export function validateRegister(f, roleMode) {
     else if (!isValidEmail(email)) err.email = 'Format email tidak valid (contoh: nama@sekolah.sch.id).';
   }
 
+  // Cek panjang kata sandi dan kecocokan konfirmasi
   if (!f.password) err.password = 'Kata sandi wajib diisi.';
   else if (f.password.length < 6) err.password = 'Kata sandi minimal 6 karakter.';
 
@@ -42,6 +49,7 @@ export function validateRegister(f, roleMode) {
   return err;
 }
 
+// Validasi nama kategori soal (wajib diisi, panjang 2-80 karakter)
 export function validateCategoryName(name) {
   const clean = String(name || '').trim();
   if (!clean) return 'Nama kategori wajib diisi.';
@@ -50,6 +58,7 @@ export function validateCategoryName(name) {
   return '';
 }
 
+// Validasi perubahan profil diri (nama wajib; email divalidasi untuk non-siswa)
 export function validateProfileInfo(f, role) {
   const err = {};
   const name = String(f.full_name || '').trim();
@@ -62,6 +71,7 @@ export function validateProfileInfo(f, role) {
   return err;
 }
 
+// Validasi form ganti kata sandi (lama wajib, baru min 6 karakter & berbeda, konfirmasi cocok)
 export function validatePasswordChange(f) {
   const err = {};
   if (!f.current_password) err.current_password = 'Kata sandi lama wajib diisi.';
@@ -75,6 +85,7 @@ export function validatePasswordChange(f) {
   return err;
 }
 
+// Validasi edit data pengguna oleh admin
 export function validateUserEdit(f, role) {
   const err = {};
   const name = String(f.full_name || '').trim();
@@ -86,6 +97,7 @@ export function validateUserEdit(f, role) {
   return err;
 }
 
+// Validasi satu baris konfigurasi level (nama, tema, dan syarat nilai minimal 0-100)
 export function validateLevelRow(f) {
   const err = {};
   if (!isFilled(f.name)) err.name = 'Nama level wajib diisi.';
@@ -97,15 +109,18 @@ export function validateLevelRow(f) {
   return err;
 }
 
+// Validasi form pembuatan/edit soal sesuai aturan masing-masing level (Level 1, 2, dan 3)
 export function validateQuestionForm(f) {
   const err = {};
   const level = Number(f.level_id);
+  // Validasi kolom umum soal
   if (!isFilled(f.title)) err.title = 'Judul soal wajib diisi.';
   if (!isFilled(f.story)) err.story = 'Cerita atau deskripsi soal wajib diisi.';
   if (![1, 2, 3].includes(Number(f.grade))) err.grade = 'Kelas harus 1, 2, atau 3.';
   if (![1, 2, 3].includes(level)) err.level_id = 'Level tidak valid.';
   if (!Number(f.category_id)) err.category_id = 'Kategori soal wajib dipilih.';
 
+  // Helper validasi kartu berurutan (dipakai Level 1 untuk kalimat & Level 3 untuk langkah)
   const checkCards = (label) => {
     if (f.cards.length < 3 || f.cards.length > 8) return `Isi ${label} antara 3 sampai 8 buah.`;
     if (f.cards.some((c) => !isFilled(c.content))) return `Semua isi ${label} wajib diisi.`;
@@ -117,12 +132,14 @@ export function validateQuestionForm(f) {
     return '';
   };
 
+  // Aturan khusus Level 1: wajib ada persamaan matematika dan kartu kalimat
   if (level === 1) {
     if (!isFilled(f.equation)) err.equation = 'Operasi matematika wajib diisi untuk Level 1 (contoh: 4 + 3 = ....).';
     const cardErr = checkCards('kartu kalimat');
     if (cardErr) err.cards = cardErr;
   }
 
+  // Aturan khusus Level 2: pilihan angka penting (minimal 2, minimal 1 benar) dan angka jawaban akhir
   if (level === 2) {
     if (f.clues.length < 2) err.clues = 'Minimal 2 pilihan angka penting harus diisi.';
     else if (f.clues.some((c) => !isFilled(c.content))) err.clues = 'Semua pilihan tahap 1 wajib diisi.';
@@ -130,6 +147,7 @@ export function validateQuestionForm(f) {
     if (!isFiniteNumber(f.answer)) err.answer = 'Hasil jawaban akhir wajib diisi dengan angka.';
   }
 
+  // Aturan khusus Level 3: kartu langkah, tahapan hitung berantai, kesimpulan, dan batas waktu opsional
   if (level === 3) {
     const cardErr = checkCards('kartu langkah');
     if (cardErr) err.cards = cardErr;

@@ -9,7 +9,9 @@ import { api } from '../../services/api.js';
 import { FieldError } from '../../components/ui.jsx';
 import { validateLogin, validateRegister } from '../../utils/validate.js';
 
+// Rute dashboard tujuan berdasarkan role setelah login berhasil
 const HOME = { student: '/siswa', teacher: '/guru', admin: '/admin' };
+// Nilai awal form pendaftaran (dipakai saat pertama kali buka dan saat reset)
 const INITIAL_REG = {
   full_name: '',
   username: '',
@@ -26,11 +28,13 @@ export default function AuthPage({ defaultView }) {
   const nav = useNavigate();
   const location = useLocation();
 
+  // Tentukan tampilan awal ('login' atau 'register') dari prop atau path URL
   const resolveView = () => {
     if (defaultView) return defaultView;
     return location.pathname === '/daftar' ? 'register' : 'login';
   };
 
+  // Mode aktif (login/register) dan pesan info sukses setelah daftar siswa
   const [view, setView] = useState(resolveView);
   const [notice, setNotice] = useState('');
 
@@ -50,11 +54,13 @@ export default function AuthPage({ defaultView }) {
   const [regError, setRegError] = useState('');
   const [regBusy, setRegBusy] = useState(false);
 
+  // Sinkronkan mode tampilan jika user berpindah rute antara /login dan /daftar
   useEffect(() => {
     if (location.pathname === '/daftar') setView('register');
     else if (location.pathname === '/login') setView('login');
   }, [location.pathname]);
 
+  // Ganti mode Login <-> Register sambil bersihkan error dan perbarui URL secara halus
   const switchView = (nextView) => {
     setLoginError('');
     setRegError('');
@@ -68,18 +74,21 @@ export default function AuthPage({ defaultView }) {
     }
   };
 
+  // Handler perubahan input form login (sekaligus hapus error field terkait)
   const setLoginField = (k) => (e) => {
     setLoginForm((prev) => ({ ...prev, [k]: e.target.value }));
     if (loginFieldErr[k]) setLoginFieldErr((prev) => ({ ...prev, [k]: '' }));
     if (loginError) setLoginError('');
   };
 
+  // Handler perubahan input form pendaftaran (sekaligus hapus error field terkait)
   const setReg = (k) => (e) => {
     setRegForm((prev) => ({ ...prev, [k]: e.target.value }));
     if (regFieldErr[k]) setRegFieldErr((prev) => ({ ...prev, [k]: '' }));
     if (regError) setRegError('');
   };
 
+  // Submit login: validasi input, autentikasi ke server, lalu arahkan sesuai role/status akun
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
     if (loginBusy) return;
@@ -98,6 +107,7 @@ export default function AuthPage({ defaultView }) {
       toast.success(`Selamat datang kembali, ${me.full_name}!`);
       nav(HOME[me.role]);
     } catch (err) {
+      // Arahkan guru yang belum diverifikasi atau ditolak ke halaman status masing-masing
       if (err.data?.status === 'pending') {
         toast.warning('Akun gurumu masih menunggu verifikasi admin.');
         return nav('/menunggu-verifikasi');
@@ -113,6 +123,7 @@ export default function AuthPage({ defaultView }) {
     }
   };
 
+  // Submit pendaftaran: validasi sesuai role (siswa/guru), kirim ke API, lalu arahkan ke langkah berikut
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     if (regBusy) return;
@@ -127,6 +138,7 @@ export default function AuthPage({ defaultView }) {
     setRegBusy(true);
     try {
       if (roleMode === 'student') {
+        // Daftar akun siswa, lalu isi otomatis username di form login agar langsung bisa masuk
         await api.registerStudent({
           ...regForm,
           full_name: regForm.full_name.trim(),
@@ -140,6 +152,7 @@ export default function AuthPage({ defaultView }) {
         toast.success('Registrasi siswa berhasil! Yuk login untuk mulai belajar.');
         switchView('login');
       } else {
+        // Daftar akun guru dan arahkan ke halaman tunggu verifikasi admin
         await api.registerTeacher({
           ...regForm,
           full_name: regForm.full_name.trim(),
@@ -157,6 +170,7 @@ export default function AuthPage({ defaultView }) {
     }
   };
 
+  // Penanda apakah tampilan aktif saat ini adalah form pendaftaran
   const isRegister = view === 'register';
 
   return (
@@ -172,6 +186,7 @@ export default function AuthPage({ defaultView }) {
         {/* KIRI: Area Form Login / Register (pastel pink bergelombang asimetris di tepi kanan) */}
         <section className="auth-form-pane" aria-live="polite">
           {!isRegister ? (
+            /* Form Masuk (Login) */
             <form key="login-form" className="auth-pane-inner is-login auth-switch-anim" onSubmit={handleLoginSubmit} noValidate>
               <div className="auth-pane-head">
                 <span className="eyebrow">SELAMAT DATANG DI MONSAKUN</span>
@@ -229,6 +244,7 @@ export default function AuthPage({ defaultView }) {
               </p>
             </form>
           ) : (
+            /* Form Daftar (Register) dengan pilihan tab Siswa atau Guru */
             <form key="register-form" className="auth-pane-inner is-register auth-switch-anim" onSubmit={handleRegisterSubmit} noValidate>
               <div className="auth-reg-head">
                 <span className="eyebrow">BERGABUNG DENGAN MONSAKUN</span>

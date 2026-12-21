@@ -4,10 +4,13 @@ import {
   DndContext, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors,
 } from '@dnd-kit/core';
 
+// Pola warna bergantian untuk tiap kartu agar mudah dibedakan anak
 const TONES = ['pink', 'yellow', 'mint', 'yellow', 'pink'];
 
+// Satu kartu yang bisa diseret (draggable) dengan dnd-kit
 function Card({ card, tone, index }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: card.id });
+  // Terapkan pergeseran posisi & elevasi z-index saat kartu sedang ditarik
   const style = {
     transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
     opacity: isDragging ? 0.6 : 1, zIndex: isDragging ? 10 : 1,
@@ -21,6 +24,7 @@ function Card({ card, tone, index }) {
   );
 }
 
+// Kotak urutan tujuan (droppable) untuk meletakkan kartu ke-n
 function Slot({ id, n, noun, children }) {
   const { setNodeRef, isOver } = useDroppable({ id });
   return (
@@ -35,6 +39,7 @@ function Slot({ id, n, noun, children }) {
   );
 }
 
+// Area kumpulan kartu asal (droppable) agar kartu bisa dikembalikan dari kotak urutan
 function Pool({ children }) {
   const { setNodeRef, isOver } = useDroppable({ id: 'pool' });
   return <div ref={setNodeRef} className={'pool' + (isOver ? ' over' : '')}>{children}</div>;
@@ -46,14 +51,18 @@ function Pool({ children }) {
  * onChange : dipanggil dengan array slots yang baru
  */
 export default function CardArranger({ cards, slots, onChange, disabled, noun = 'kartu', poolTitle = 'Kartu kalimat', slotTitle = 'Ceritamu' }) {
+  // Aktifkan sensor mouse/pointer dan layar sentuh dengan ambang batas gerak agar klik biasa tidak ikut drag
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 120, tolerance: 6 } })
   );
+  // Pisahkan kartu yang sudah masuk kotak urutan dengan kartu yang masih tersisa di pool
   const placed = slots.filter(Boolean);
   const pool = cards.filter((c) => !placed.find((p) => p.id === c.id));
+  // Warna kartu konsisten berdasarkan indeks aslinya di daftar cards
   const toneOf = (c) => TONES[cards.findIndex((x) => x.id === c.id) % TONES.length];
 
+  // Tangani akhir aksi drag: pindahkan ke slot, kembalikan ke pool, atau tukar antar slot
   const onDragEnd = ({ active, over }) => {
     if (!over || disabled) return;
     const card = cards.find((c) => c.id === active.id);
@@ -72,6 +81,7 @@ export default function CardArranger({ cards, slots, onChange, disabled, noun = 
   return (
     <DndContext sensors={sensors} onDragEnd={onDragEnd}>
       <div className="builder">
+        {/* Panel kiri: kumpulan kartu yang belum ditempatkan */}
         <section className="panel">
           <header><h3>{poolTitle}</h3><span className="chip">{cards.length} kartu</span></header>
           <Pool>
@@ -80,6 +90,7 @@ export default function CardArranger({ cards, slots, onChange, disabled, noun = 
           </Pool>
           <small className="muted">ⓘ Tidak semua kartu perlu digunakan.</small>
         </section>
+        {/* Panel kanan: kotak urutan jawaban siswa */}
         <section className="panel">
           <header><h3>{slotTitle}</h3><span className="chip mint">{placed.length} dari {slots.length}</span></header>
           <div className="slots">
